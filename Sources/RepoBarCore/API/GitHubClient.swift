@@ -22,6 +22,13 @@ public actor GitHubClient {
         self.apiHost = apiHost
     }
 
+    /// Create a client configured from user settings.
+    public static func fromSettings() async -> GitHubClient {
+        let settings = await SettingsStore.shared.current()
+        let host = URL(string: "https://\(settings.apiHost)") ?? URL(string: "https://api.github.com")!
+        return GitHubClient(apiHost: host)
+    }
+
     // MARK: - Configuration
 
     public func setAPIHost(_ host: URL) {
