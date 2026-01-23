@@ -19,12 +19,6 @@ struct RateLimitCommand: AsyncParsableCommand {
         let status = await client.rateLimitStatus()
 
         if json {
-            let output: [String: Any?] = [
-                "remaining": status.remaining,
-                "total": status.total,
-                "resetAt": status.resetAt?.timeIntervalSince1970,
-            ]
-            // Simple JSON output
             print("{")
             print("  \"remaining\": \(status.remaining ?? 0),")
             print("  \"total\": \(status.total ?? 0),")

@@ -20,18 +20,11 @@ struct ReleasesCommand: AsyncParsableCommand {
     var json: Bool = false
 
     func run() async throws {
-        let parts = repository.split(separator: "/", maxSplits: 1)
-        guard parts.count == 2 else {
-            throw ValidationError("Repository must be in owner/name format (e.g., apple/swift)")
-        }
-
-        let owner = String(parts[0])
-        let name = String(parts[1])
-
+        let repo = try RepositoryIdentifier(repository)
         let client = GitHubClient.shared
 
         if latest {
-            guard let release = try await client.latestRelease(owner: owner, name: name) else {
+            guard let release = try await client.latestRelease(owner: repo.owner, name: repo.name) else {
                 print("No releases found.")
                 return
             }
@@ -47,8 +40,8 @@ struct ReleasesCommand: AsyncParsableCommand {
             }
         } else {
             let releases = try await client.releases(
-                owner: owner,
-                name: name,
+                owner: repo.owner,
+                name: repo.name,
                 perPage: limit
             )
 

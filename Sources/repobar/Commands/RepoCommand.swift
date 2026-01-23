@@ -14,16 +14,9 @@ struct RepoCommand: AsyncParsableCommand {
     var json: Bool = false
 
     func run() async throws {
-        let parts = repository.split(separator: "/", maxSplits: 1)
-        guard parts.count == 2 else {
-            throw ValidationError("Repository must be in owner/name format (e.g., apple/swift)")
-        }
-
-        let owner = String(parts[0])
-        let name = String(parts[1])
-
+        let repoId = try RepositoryIdentifier(repository)
         let client = GitHubClient.shared
-        let repo = try await client.repository(owner: owner, name: name)
+        let repo = try await client.repository(owner: repoId.owner, name: repoId.name)
 
         if json {
             let encoder = JSONEncoder()

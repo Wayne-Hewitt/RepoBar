@@ -59,6 +59,7 @@ public struct Issue: Codable, Sendable, Identifiable {
 public enum IssueState: String, Codable, Sendable {
     case open
     case closed
+    case all
 }
 
 public struct IssueUser: Codable, Sendable, Identifiable {

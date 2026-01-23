@@ -59,6 +59,7 @@ public struct PullRequest: Codable, Sendable, Identifiable {
 public enum PullRequestState: String, Codable, Sendable {
     case open
     case closed
+    case all
 }
 
 public struct PullRequestRef: Codable, Sendable {

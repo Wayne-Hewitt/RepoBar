@@ -104,29 +104,44 @@ public actor GitHubClient {
     public func issues(
         owner: String,
         name: String,
-        state: IssueState? = nil,
+        state: IssueState = .open,
         sort: IssueSort = .created,
         direction: SortDirection = .desc,
         perPage: Int = 30,
         page: Int = 1
     ) async throws -> [Issue] {
+        let (issues, _) = try await issuesPaginated(
+            owner: owner, name: name, state: state, sort: sort,
+            direction: direction, perPage: perPage, page: page
+        )
+        return issues.items
+    }
+
+    /// Fetch issues with pagination info.
+    public func issuesPaginated(
+        owner: String,
+        name: String,
+        state: IssueState = .open,
+        sort: IssueSort = .created,
+        direction: SortDirection = .desc,
+        perPage: Int = 30,
+        page: Int = 1
+    ) async throws -> PaginatedResponse<Issue> {
         try validateOwnerAndName(owner: owner, name: name)
 
-        var queryItems = [
+        let queryItems = [
+            URLQueryItem(name: "state", value: state.rawValue),
             URLQueryItem(name: "sort", value: sort.rawValue),
             URLQueryItem(name: "direction", value: direction.rawValue),
-            URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
-            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "per_page", value: String(max(1, min(perPage, 100)))),
+            URLQueryItem(name: "page", value: String(max(1, page))),
         ]
-        if let state = state {
-            queryItems.append(URLQueryItem(name: "state", value: state.rawValue))
-        }
 
-        let (issues, _): ([Issue], PaginationInfo) = try await requestWithPagination(
+        let (issues, pagination): ([Issue], PaginationInfo) = try await requestWithPagination(
             endpoint: "/repos/\(owner)/\(name)/issues",
             queryItems: queryItems
         )
-        return issues
+        return PaginatedResponse(items: issues, pagination: pagination)
     }
 
     // MARK: - Pull Requests API
@@ -135,29 +150,44 @@ public actor GitHubClient {
     public func pullRequests(
         owner: String,
         name: String,
-        state: PullRequestState? = nil,
+        state: PullRequestState = .open,
         sort: PullRequestSort = .created,
         direction: SortDirection = .desc,
         perPage: Int = 30,
         page: Int = 1
     ) async throws -> [PullRequest] {
+        let response = try await pullRequestsPaginated(
+            owner: owner, name: name, state: state, sort: sort,
+            direction: direction, perPage: perPage, page: page
+        )
+        return response.items
+    }
+
+    /// Fetch pull requests with pagination info.
+    public func pullRequestsPaginated(
+        owner: String,
+        name: String,
+        state: PullRequestState = .open,
+        sort: PullRequestSort = .created,
+        direction: SortDirection = .desc,
+        perPage: Int = 30,
+        page: Int = 1
+    ) async throws -> PaginatedResponse<PullRequest> {
         try validateOwnerAndName(owner: owner, name: name)
 
-        var queryItems = [
+        let queryItems = [
+            URLQueryItem(name: "state", value: state.rawValue),
             URLQueryItem(name: "sort", value: sort.rawValue),
             URLQueryItem(name: "direction", value: direction.rawValue),
-            URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
-            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "per_page", value: String(max(1, min(perPage, 100)))),
+            URLQueryItem(name: "page", value: String(max(1, page))),
         ]
-        if let state = state {
-            queryItems.append(URLQueryItem(name: "state", value: state.rawValue))
-        }
 
-        let (prs, _): ([PullRequest], PaginationInfo) = try await requestWithPagination(
+        let (prs, pagination): ([PullRequest], PaginationInfo) = try await requestWithPagination(
             endpoint: "/repos/\(owner)/\(name)/pulls",
             queryItems: queryItems
         )
-        return prs
+        return PaginatedResponse(items: prs, pagination: pagination)
     }
 
     // MARK: - Releases API
@@ -169,16 +199,29 @@ public actor GitHubClient {
         perPage: Int = 30,
         page: Int = 1
     ) async throws -> [Release] {
+        let response = try await releasesPaginated(
+            owner: owner, name: name, perPage: perPage, page: page
+        )
+        return response.items
+    }
+
+    /// Fetch releases with pagination info.
+    public func releasesPaginated(
+        owner: String,
+        name: String,
+        perPage: Int = 30,
+        page: Int = 1
+    ) async throws -> PaginatedResponse<Release> {
         try validateOwnerAndName(owner: owner, name: name)
 
-        let (releases, _): ([Release], PaginationInfo) = try await requestWithPagination(
+        let (releases, pagination): ([Release], PaginationInfo) = try await requestWithPagination(
             endpoint: "/repos/\(owner)/\(name)/releases",
             queryItems: [
-                URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
-                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "per_page", value: String(max(1, min(perPage, 100)))),
+                URLQueryItem(name: "page", value: String(max(1, page))),
             ]
         )
-        return releases
+        return PaginatedResponse(items: releases, pagination: pagination)
     }
 
     /// Fetch the latest release for a repository.
