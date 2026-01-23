@@ -9,13 +9,17 @@
 
 ### Option 1: Download Release Binary
 
-1. Go to [Releases](https://github.com/yourusername/repobar/releases)
+1. Go to the [Releases](../../releases) page
 2. Download `repobar-windows-x64-VERSION.zip`
-3. Extract to a directory (e.g., `C:\Tools\repobar`)
-4. Add the directory to your PATH:
+3. Verify the checksum (optional but recommended):
+   ```powershell
+   Get-FileHash repobar-windows-x64-VERSION.zip -Algorithm SHA256
+   ```
+4. Extract to a directory (e.g., `C:\Tools\repobar`)
+5. Add the directory to your PATH:
    - Open System Properties > Environment Variables
    - Edit the `Path` variable and add the installation directory
-5. Open a new terminal and verify: `repobar --version`
+6. Open a new terminal and verify: `repobar --version`
 
 ### Option 2: Build from Source
 
@@ -28,11 +32,11 @@
 
 ```powershell
 # Clone the repository
-git clone https://github.com/yourusername/repobar.git
-cd repobar
+git clone https://github.com/user/RepoBar.git
+cd RepoBar
 
 # Build release binary
-swift build -c release
+swift build -c release --product repobar
 
 # Binary is at .build\release\repobar.exe
 ```
@@ -47,25 +51,28 @@ swift build -c release
 
 2. Set the token:
 
-   **Option A: Environment variable** (recommended for scripts)
-   ```powershell
-   # PowerShell
-   $env:GITHUB_TOKEN = "your_token_here"
-
-   # To make permanent, add to your PowerShell profile:
-   # notepad $PROFILE
-   # Add: $env:GITHUB_TOKEN = "your_token_here"
-   ```
-
-   **Option B: Secure storage** (recommended for interactive use)
+   **Option A: Secure storage** (recommended)
    ```powershell
    repobar auth login
    # Enter your token when prompted
+   # Token is stored securely in Windows Credential Manager
    ```
+
+   **Option B: Environment variable** (for CI/scripts)
+   ```powershell
+   # Set for current session only
+   $env:GITHUB_TOKEN = "your_token_here"
+   ```
+
+   > **Security Note:** Avoid storing tokens in plain text files like PowerShell profiles.
+   > Use `repobar auth login` for secure storage, or set environment variables
+   > only for the current session when needed for scripts.
 
 3. Verify authentication:
    ```powershell
    repobar auth status
+   # Expected output: "Authenticated to github.com"
+   # "Logged in as: yourusername"
    ```
 
 ## macOS
@@ -77,38 +84,50 @@ swift build -c release
 
 ### Option 1: Download Release Binary
 
-1. Go to [Releases](https://github.com/yourusername/repobar/releases)
+1. Go to the [Releases](../../releases) page
 2. Download `repobar-macos-universal.tar.gz`
-3. Extract and install:
+3. Verify the checksum (optional but recommended):
+   ```bash
+   shasum -a 256 repobar-macos-universal.tar.gz
+   ```
+4. Extract and install:
    ```bash
    tar -xzf repobar-macos-universal.tar.gz
    sudo mv repobar /usr/local/bin/
    ```
-4. Verify: `repobar --version`
+5. Verify: `repobar --version`
 
 ### Option 2: Build from Source
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/repobar.git
-cd repobar
+git clone https://github.com/user/RepoBar.git
+cd RepoBar
 
 # Build release binary
-swift build -c release
+swift build -c release --product repobar
 
 # Install
-cp .build/release/repobar /usr/local/bin/
+sudo cp .build/release/repobar /usr/local/bin/
 ```
 
 ### Configuration
 
-Same as Windows, but use:
-```bash
-# Bash/Zsh
-export GITHUB_TOKEN="your_token_here"
+1. Store token securely (recommended):
+   ```bash
+   repobar auth login
+   # Enter your token when prompted
+   ```
 
-# Add to ~/.zshrc or ~/.bashrc for persistence
-```
+2. Or use environment variable for scripts:
+   ```bash
+   export GITHUB_TOKEN="your_token_here"
+   ```
+
+3. Verify:
+   ```bash
+   repobar auth status
+   ```
 
 ## Linux
 
@@ -119,9 +138,13 @@ export GITHUB_TOKEN="your_token_here"
 
 ### Option 1: Download Release Binary
 
-1. Go to [Releases](https://github.com/yourusername/repobar/releases)
+1. Go to the [Releases](../../releases) page
 2. Download `repobar-linux-x64.tar.gz`
-3. Extract and install:
+3. Verify the checksum:
+   ```bash
+   sha256sum repobar-linux-x64.tar.gz
+   ```
+4. Extract and install:
    ```bash
    tar -xzf repobar-linux-x64.tar.gz
    sudo mv repobar /usr/local/bin/
@@ -131,11 +154,11 @@ export GITHUB_TOKEN="your_token_here"
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/repobar.git
-cd repobar
+git clone https://github.com/user/RepoBar.git
+cd RepoBar
 
 # Build release binary
-swift build -c release
+swift build -c release --product repobar
 
 # Install
 sudo cp .build/release/repobar /usr/local/bin/
@@ -156,7 +179,7 @@ Make sure the installation directory is in your PATH.
 $env:Path -split ";"  # Check if repobar directory is listed
 ```
 
-**Unix:**
+**macOS/Linux:**
 ```bash
 echo $PATH  # Check if /usr/local/bin is listed
 which repobar  # Show where repobar is installed
@@ -165,7 +188,7 @@ which repobar  # Show where repobar is installed
 ### "Not authenticated" error
 
 1. Check if token is set:
-   ```bash
+   ```
    repobar auth status
    ```
 
@@ -183,7 +206,7 @@ which repobar  # Show where repobar is installed
 GitHub API has a rate limit of 5,000 requests per hour for authenticated users.
 
 Check your rate limit status:
-```bash
+```
 repobar rate-limit
 ```
 

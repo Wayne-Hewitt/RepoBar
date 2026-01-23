@@ -34,7 +34,7 @@ if (Test-Path $buildDir) {
 
 # Build release
 Write-Host "Building release binary..."
-swift build -c release
+swift build -c release --product repobar
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Build failed!" -ForegroundColor Red
@@ -72,7 +72,15 @@ Compress-Archive -Path "$releaseDir\*" -DestinationPath $archiveName -Force
 $archiveInfo = Get-Item $archiveName
 Write-Host "Archive size: $([math]::Round($archiveInfo.Length / 1MB, 2)) MB" -ForegroundColor Cyan
 
+# Generate SHA256 checksum
+Write-Host "Generating SHA256 checksum..."
+$hash = Get-FileHash $archiveName -Algorithm SHA256
+$checksumFile = "$archiveName.sha256"
+"$($hash.Hash.ToLower())  $archiveName" | Set-Content $checksumFile -NoNewline
+Write-Host "Checksum: $($hash.Hash.ToLower())" -ForegroundColor Cyan
+
 Write-Host ""
 Write-Host "Build complete!" -ForegroundColor Green
 Write-Host "Binary: $releaseDir\repobar.exe"
 Write-Host "Archive: $archiveName"
+Write-Host "Checksum: $checksumFile"
