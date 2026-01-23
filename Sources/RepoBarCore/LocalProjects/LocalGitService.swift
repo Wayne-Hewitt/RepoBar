@@ -93,11 +93,10 @@ public actor LocalGitService {
     // MARK: - Repository Discovery
 
     /// Check if a directory is a git repository.
-    public func isGitRepository(at path: URL) -> Bool {
+    /// This method is nonisolated as it only uses FileManager and doesn't access actor state.
+    public nonisolated func isGitRepository(at path: URL) -> Bool {
         let gitDir = path.appendingPathComponent(".git")
-        var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: gitDir.path, isDirectory: &isDirectory)
-            && isDirectory.boolValue
+        return (try? gitDir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     }
 
     /// Scan a directory for git repositories up to a maximum depth.
@@ -106,10 +105,13 @@ public actor LocalGitService {
         maxDepth: Int = 4,
         concurrencyLimit: Int = 8
     ) async throws -> [LocalRepository] {
-        logger.info("Scanning for repositories in \(directory.path) (maxDepth: \(maxDepth))")
+        // Capture logger for use in task group (avoids actor isolation issues)
+        let log = self.logger
+
+        log.info("Scanning for repositories in \(directory.path) (maxDepth: \(maxDepth))")
 
         let gitDirs = try findGitDirectories(in: directory, maxDepth: maxDepth)
-        logger.info("Found \(gitDirs.count) potential repositories")
+        log.info("Found \(gitDirs.count) potential repositories")
 
         var repositories: [LocalRepository] = []
 
@@ -121,7 +123,7 @@ public actor LocalGitService {
                         do {
                             return try await self.buildLocalRepository(at: gitDir)
                         } catch {
-                            self.logger.warning("Failed to get status for \(gitDir.path): \(error)")
+                            log.warning("Failed to get status for \(gitDir.path): \(error)")
                             return nil
                         }
                     }
@@ -168,7 +170,7 @@ public actor LocalGitService {
         )
     }
 
-    private func parseRepositoryIdentity(from remoteURL: String?, path: URL) -> (owner: String?, name: String) {
+    private nonisolated func parseRepositoryIdentity(from remoteURL: String?, path: URL) -> (owner: String?, name: String) {
         // Try to parse from remote URL first
         if let url = remoteURL {
             // Handle SSH format: git@github.com:owner/repo.git
@@ -209,7 +211,7 @@ public actor LocalGitService {
         return (nil, path.lastPathComponent)
     }
 
-    private func findGitDirectories(in directory: URL, maxDepth: Int) throws -> [URL] {
+    private nonisolated func findGitDirectories(in directory: URL, maxDepth: Int) throws -> [URL] {
         var gitDirs: [URL] = []
         let fileManager = FileManager.default
 
@@ -225,16 +227,18 @@ public actor LocalGitService {
             // Scan subdirectories
             guard let contents = try? fileManager.contentsOfDirectory(
                 at: dir,
-                includingPropertiesForKeys: [.isDirectoryKey],
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
                 options: [.skipsHiddenFiles]
             ) else { return }
 
             for item in contents {
-                var isDirectory: ObjCBool = false
-                if fileManager.fileExists(atPath: item.path, isDirectory: &isDirectory),
-                   isDirectory.boolValue {
-                    scan(dir: item, depth: depth + 1)
+                // Skip symbolic links to prevent cycles and traversing outside intended paths
+                let resourceValues = try? item.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                guard resourceValues?.isSymbolicLink != true,
+                      resourceValues?.isDirectory == true else {
+                    continue
                 }
+                scan(dir: item, depth: depth + 1)
             }
         }
 
@@ -247,16 +251,28 @@ public actor LocalGitService {
             let process = Process()
             let pipe = Pipe()
 
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            // Find git executable - use PATH resolution by setting just the command name
+            #if os(Windows)
+            // On Windows, try to find git in PATH or common locations
+            let gitPath = Self.findGitExecutable()
+            guard let executablePath = gitPath else {
+                continuation.resume(throwing: LocalGitError.gitNotFound)
+                return
+            }
+            process.executableURL = URL(fileURLWithPath: executablePath)
+            #else
+            // On Unix, use /usr/bin/env to find git in PATH
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["git"] + arguments
+            #endif
+
+            #if os(Windows)
             process.arguments = arguments
+            #endif
+
             process.currentDirectoryURL = path
             process.standardOutput = pipe
             process.standardError = pipe
-
-            // Try Windows path if Unix path doesn't exist
-            #if os(Windows)
-            process.executableURL = URL(fileURLWithPath: "C:\\Program Files\\Git\\bin\\git.exe")
-            #endif
 
             do {
                 try process.run()
@@ -278,6 +294,40 @@ public actor LocalGitService {
                 continuation.resume(throwing: LocalGitError.gitNotFound)
             }
         }
+    }
+
+    /// Find the git executable on the system.
+    private static func findGitExecutable() -> String? {
+        #if os(Windows)
+        // Check common Windows git installation paths
+        let commonPaths = [
+            "C:\\Program Files\\Git\\bin\\git.exe",
+            "C:\\Program Files (x86)\\Git\\bin\\git.exe",
+            ProcessInfo.processInfo.environment["ProgramFiles"].map { "\($0)\\Git\\bin\\git.exe" },
+            ProcessInfo.processInfo.environment["LOCALAPPDATA"].map { "\($0)\\Programs\\Git\\bin\\git.exe" },
+        ].compactMap { $0 }
+
+        for path in commonPaths {
+            if FileManager.default.fileExists(atPath: path) {
+                return path
+            }
+        }
+
+        // Try to find in PATH
+        if let pathEnv = ProcessInfo.processInfo.environment["PATH"] {
+            let paths = pathEnv.split(separator: ";")
+            for path in paths {
+                let gitPath = "\(path)\\git.exe"
+                if FileManager.default.fileExists(atPath: gitPath) {
+                    return gitPath
+                }
+            }
+        }
+
+        return nil
+        #else
+        return "/usr/bin/git"
+        #endif
     }
 }
 

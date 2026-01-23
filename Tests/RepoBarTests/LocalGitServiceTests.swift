@@ -6,26 +6,29 @@ import Foundation
 struct LocalGitServiceTests {
 
     @Test("isGitRepository returns true for git directories")
-    func isGitRepositoryTrue() async {
+    func isGitRepositoryTrue() {
         let service = LocalGitService.shared
 
         // Use the current project directory which should be a git repo
         let currentDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 
         // This test assumes we're running from within a git repo
-        let isRepo = await service.isGitRepository(at: currentDir)
+        // Note: isGitRepository is nonisolated, so no await needed
+        let isRepo = service.isGitRepository(at: currentDir)
         // Can't assert true because test might run from non-git dir
         // Just verify the method doesn't crash
         _ = isRepo
     }
 
     @Test("isGitRepository returns false for non-git directories")
-    func isGitRepositoryFalse() async {
+    func isGitRepositoryFalse() {
         let service = LocalGitService.shared
 
         // Use temp directory which should not be a git repo
         let tempDir = FileManager.default.temporaryDirectory
-        let isRepo = await service.isGitRepository(at: tempDir)
+
+        // Note: isGitRepository is nonisolated, so no await needed
+        let isRepo = service.isGitRepository(at: tempDir)
 
         #expect(isRepo == false)
     }
@@ -173,5 +176,41 @@ struct LocalGitServiceTests {
 
         let cmdFailed = LocalGitError.commandFailed(command: "git status", exitCode: 1, output: "error")
         #expect(cmdFailed.errorDescription?.contains("git status") == true)
+    }
+
+    @Test("LocalRepository statusIndicator is empty when clean")
+    func statusIndicatorEmpty() {
+        let repo = LocalRepository(
+            path: URL(fileURLWithPath: "/test"),
+            name: "test",
+            owner: "owner",
+            branch: "main",
+            isDirty: false,
+            ahead: 0,
+            behind: 0,
+            remoteURL: nil,
+            lastCommitDate: nil,
+            lastCommitMessage: nil
+        )
+
+        #expect(repo.statusIndicator == "")
+    }
+
+    @Test("LocalRepository id uses path")
+    func localRepositoryId() {
+        let repo = LocalRepository(
+            path: URL(fileURLWithPath: "/test/path"),
+            name: "test",
+            owner: nil,
+            branch: "main",
+            isDirty: false,
+            ahead: 0,
+            behind: 0,
+            remoteURL: nil,
+            lastCommitDate: nil,
+            lastCommitMessage: nil
+        )
+
+        #expect(repo.id == "/test/path")
     }
 }

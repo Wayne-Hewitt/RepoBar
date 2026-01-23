@@ -31,10 +31,9 @@ struct LocalCommand: AsyncParsableCommand {
             scanPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         }
 
-        // Verify directory exists
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: scanPath.path, isDirectory: &isDirectory),
-              isDirectory.boolValue else {
+        // Verify directory exists using cross-platform approach
+        let isDirectory = (try? scanPath.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        guard isDirectory else {
             throw ValidationError("Directory does not exist: \(scanPath.path)")
         }
 
@@ -57,34 +56,20 @@ struct LocalCommand: AsyncParsableCommand {
     }
 
     private func printJSON(_ repos: [LocalRepository]) {
-        print("[")
-        for (index, repo) in repos.enumerated() {
-            let comma = index < repos.count - 1 ? "," : ""
-            print("  {")
-            print("    \"path\": \"\(repo.path.path.replacingOccurrences(of: "\\", with: "\\\\"))\",")
-            print("    \"name\": \"\(repo.name)\",")
-            if let owner = repo.owner {
-                print("    \"owner\": \"\(owner)\",")
+        // Use proper JSON encoding with Encodable wrapper
+        let jsonRepos = repos.map { LocalRepositoryJSON(from: $0) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+
+        do {
+            let data = try encoder.encode(jsonRepos)
+            if let jsonString = String(data: data, encoding: .utf8) {
+                print(jsonString)
             }
-            print("    \"branch\": \"\(repo.branch)\",")
-            print("    \"isDirty\": \(repo.isDirty),")
-            print("    \"ahead\": \(repo.ahead),")
-            print("    \"behind\": \(repo.behind),")
-            if let remote = repo.remoteURL {
-                print("    \"remoteURL\": \"\(remote)\",")
-            }
-            if let date = repo.lastCommitDate {
-                print("    \"lastCommitDate\": \(Int(date.timeIntervalSince1970)),")
-            }
-            if let msg = repo.lastCommitMessage {
-                let escaped = msg.replacingOccurrences(of: "\"", with: "\\\"")
-                print("    \"lastCommitMessage\": \"\(escaped)\"")
-            } else {
-                print("    \"lastCommitMessage\": null")
-            }
-            print("  }\(comma)")
+        } catch {
+            // Fallback to empty array on encoding error
+            print("[]")
         }
-        print("]")
     }
 
     private func printTable(_ repos: [LocalRepository], scanPath: URL) {
@@ -141,5 +126,34 @@ struct LocalCommand: AsyncParsableCommand {
 
             print("")
         }
+    }
+}
+
+// MARK: - JSON Encoding Helper
+
+/// Encodable wrapper for LocalRepository to ensure proper JSON encoding.
+private struct LocalRepositoryJSON: Encodable {
+    let path: String
+    let name: String
+    let owner: String?
+    let branch: String
+    let isDirty: Bool
+    let ahead: Int
+    let behind: Int
+    let remoteURL: String?
+    let lastCommitDate: Int?
+    let lastCommitMessage: String?
+
+    init(from repo: LocalRepository) {
+        self.path = repo.path.path
+        self.name = repo.name
+        self.owner = repo.owner
+        self.branch = repo.branch
+        self.isDirty = repo.isDirty
+        self.ahead = repo.ahead
+        self.behind = repo.behind
+        self.remoteURL = repo.remoteURL
+        self.lastCommitDate = repo.lastCommitDate.map { Int($0.timeIntervalSince1970) }
+        self.lastCommitMessage = repo.lastCommitMessage
     }
 }
