@@ -11,7 +11,7 @@ public final class EnvironmentTokenProvider: TokenProvider, @unchecked Sendable 
     /// Environment variable name for the GitHub token.
     public static let tokenEnvVar = "GITHUB_TOKEN"
 
-    private init() {}
+    public init() {}
 
     public func load() throws -> OAuthTokens? {
         guard let token = ProcessInfo.processInfo.environment[Self.tokenEnvVar],

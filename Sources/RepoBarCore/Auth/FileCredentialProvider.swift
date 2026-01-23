@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 /// File-based credential storage as a fallback for platforms without native credential APIs.
 /// Stores credentials in a JSON file with basic encoding (not encrypted).
@@ -71,8 +74,12 @@ public actor FileCredentialProvider: CredentialProvider {
             // Write with restricted permissions
             try data.write(to: credentialsPath, options: .atomic)
 
-            // Set file permissions (Unix only - ignored on Windows)
-            #if !os(Windows)
+            #if os(Windows)
+            // On Windows, use icacls to restrict file access to current user only
+            // This provides equivalent protection to Unix 0o600 permissions
+            restrictWindowsFilePermissions(credentialsPath)
+            #else
+            // Set file permissions on Unix
             try FileManager.default.setAttributes(
                 [.posixPermissions: 0o600],
                 ofItemAtPath: credentialsPath.path
@@ -103,4 +110,32 @@ public actor FileCredentialProvider: CredentialProvider {
             .appendingPathComponent("repobar")
             .appendingPathComponent("credentials.json")
     }
+
+    #if os(Windows)
+    /// Restrict Windows file permissions to current user only.
+    /// Uses icacls command to set owner-only access.
+    private func restrictWindowsFilePermissions(_ path: URL) {
+        // Use icacls to:
+        // 1. Disable inheritance (/inheritance:r)
+        // 2. Grant full control to current user only
+        let username = ProcessInfo.processInfo.environment["USERNAME"] ?? ""
+        guard !username.isEmpty else { return }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "C:\\Windows\\System32\\icacls.exe")
+        process.arguments = [
+            path.path,
+            "/inheritance:r",           // Remove inherited permissions
+            "/grant:r",                 // Replace existing permissions
+            "\(username):(F)"           // Full control for current user only
+        ]
+
+        // Run silently - we don't want to fail the save if this fails
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        try? process.run()
+        process.waitUntilExit()
+    }
+    #endif
 }

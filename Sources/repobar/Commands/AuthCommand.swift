@@ -227,7 +227,7 @@ enum AuthError: Error, LocalizedError {
 }
 
 /// Simple token provider that holds a static token.
-struct StaticTokenProvider: TokenProvider {
+struct StaticTokenProvider: TokenProvider, Sendable {
     let token: String
 
     func load() throws -> OAuthTokens? {
