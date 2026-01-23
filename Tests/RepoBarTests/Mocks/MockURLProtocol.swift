@@ -1,12 +1,51 @@
 import Foundation
 
 /// Mock URL protocol for testing HTTP requests without network access.
+/// Thread-safe implementation using a lock for static mutable properties.
 final class MockURLProtocol: URLProtocol, @unchecked Sendable {
+    /// Lock for thread-safe access to static properties.
+    private static let lock = NSLock()
+
+    /// Internal storage for request handler.
+    private static var _requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+
     /// Handler for incoming requests. Set this before running tests.
-    static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+    static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _requestHandler
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            _requestHandler = newValue
+        }
+    }
+
+    /// Internal storage for recorded requests.
+    private static var _recordedRequests: [URLRequest] = []
 
     /// Recorded requests for verification.
-    static var recordedRequests: [URLRequest] = []
+    static var recordedRequests: [URLRequest] {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _recordedRequests
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            _recordedRequests = newValue
+        }
+    }
+
+    /// Append a request to recorded requests (thread-safe).
+    private static func recordRequest(_ request: URLRequest) {
+        lock.lock()
+        defer { lock.unlock() }
+        _recordedRequests.append(request)
+    }
 
     override class func canInit(with request: URLRequest) -> Bool {
         // Handle all requests
@@ -18,7 +57,7 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func startLoading() {
-        MockURLProtocol.recordedRequests.append(request)
+        MockURLProtocol.recordRequest(request)
 
         guard let handler = MockURLProtocol.requestHandler else {
             let error = NSError(

@@ -32,6 +32,14 @@ enum MockData {
 
     // MARK: - Repositories
 
+    static func repositoryOwner(
+        id: Int = 12345,
+        login: String = "testuser",
+        avatarUrl: String? = "https://avatars.githubusercontent.com/u/12345"
+    ) -> RepositoryOwner {
+        RepositoryOwner(id: id, login: login, avatarUrl: avatarUrl)
+    }
+
     static func repository(
         id: Int = 1,
         name: String = "test-repo",
@@ -47,29 +55,41 @@ enum MockData {
             id: id,
             name: name,
             fullName: fullName,
-            `private`: isPrivate,
-            owner: Owner(
-                id: 12345,
-                login: "testuser",
-                avatarUrl: "https://avatars.githubusercontent.com/u/12345"
-            ),
+            owner: repositoryOwner(),
+            htmlUrl: "https://github.com/\(fullName)",
             description: description,
             fork: false,
-            htmlUrl: "https://github.com/\(fullName)",
-            cloneUrl: "https://github.com/\(fullName).git",
-            sshUrl: "git@github.com:\(fullName).git",
-            defaultBranch: "main",
-            language: language,
-            stargazersCount: stars,
-            forksCount: forks,
-            openIssuesCount: openIssues,
+            url: "https://api.github.com/repos/\(fullName)",
             createdAt: Date(timeIntervalSince1970: 1600000000),
             updatedAt: Date(timeIntervalSince1970: 1700000000),
-            pushedAt: Date(timeIntervalSince1970: 1700000000)
+            pushedAt: Date(timeIntervalSince1970: 1700000000),
+            stargazersCount: stars,
+            language: language,
+            forksCount: forks,
+            openIssuesCount: openIssues,
+            defaultBranch: "main",
+            private: isPrivate
         )
     }
 
     // MARK: - Issues
+
+    static func issueUser(
+        id: Int = 12345,
+        login: String = "testuser",
+        avatarUrl: String? = "https://avatars.githubusercontent.com/u/12345"
+    ) -> IssueUser {
+        IssueUser(id: id, login: login, avatarUrl: avatarUrl)
+    }
+
+    static func issueLabel(
+        id: Int = 1,
+        name: String = "bug",
+        color: String? = "d73a4a",
+        description: String? = nil
+    ) -> IssueLabel {
+        IssueLabel(id: id, name: name, color: color, description: description)
+    }
 
     static func issue(
         id: Int = 1,
@@ -77,30 +97,32 @@ enum MockData {
         title: String = "Test Issue",
         state: IssueState = .open,
         body: String? = "This is a test issue",
-        labels: [Label] = []
+        labels: [IssueLabel] = []
     ) -> Issue {
         Issue(
             id: id,
             number: number,
             title: title,
-            state: state,
-            user: Owner(id: 12345, login: "testuser", avatarUrl: "https://avatars.githubusercontent.com/u/12345"),
             body: body,
+            state: state,
+            user: issueUser(),
             labels: labels,
-            assignees: [],
-            commentsCount: 3,
             htmlUrl: "https://github.com/testuser/test-repo/issues/\(number)",
+            commentsCount: 3,
             createdAt: Date(timeIntervalSince1970: 1700000000),
             updatedAt: Date(timeIntervalSince1970: 1700000000),
             closedAt: state == .closed ? Date(timeIntervalSince1970: 1700000000) : nil
         )
     }
 
-    static func label(name: String = "bug", color: String = "d73a4a", description: String? = nil) -> Label {
-        Label(id: 1, name: name, color: color, description: description)
-    }
-
     // MARK: - Pull Requests
+
+    static func pullRequestRef(
+        ref: String = "feature-branch",
+        sha: String = "abc123def456"
+    ) -> PullRequestRef {
+        PullRequestRef(ref: ref, sha: sha)
+    }
 
     static func pullRequest(
         id: Int = 1,
@@ -114,17 +136,15 @@ enum MockData {
             id: id,
             number: number,
             title: title,
-            state: state,
-            user: Owner(id: 12345, login: "testuser", avatarUrl: "https://avatars.githubusercontent.com/u/12345"),
             body: body,
+            state: state,
+            user: issueUser(),
             htmlUrl: "https://github.com/testuser/test-repo/pull/\(number)",
-            createdAt: Date(timeIntervalSince1970: 1700000000),
-            updatedAt: Date(timeIntervalSince1970: 1700000000),
-            closedAt: nil,
-            mergedAt: nil,
             draft: draft,
-            head: BranchRef(ref: "feature-branch", sha: "abc123"),
-            base: BranchRef(ref: "main", sha: "def456")
+            head: pullRequestRef(ref: "feature-branch", sha: "abc123"),
+            base: pullRequestRef(ref: "main", sha: "def456"),
+            createdAt: Date(timeIntervalSince1970: 1700000000),
+            updatedAt: Date(timeIntervalSince1970: 1700000000)
         )
     }
 
@@ -144,10 +164,10 @@ enum MockData {
             body: "Release notes for \(tagName)",
             draft: draft,
             prerelease: prerelease,
-            author: Owner(id: 12345, login: "testuser", avatarUrl: "https://avatars.githubusercontent.com/u/12345"),
             htmlUrl: "https://github.com/testuser/test-repo/releases/tag/\(tagName)",
-            publishedAt: Date(timeIntervalSince1970: 1700000000),
-            createdAt: Date(timeIntervalSince1970: 1700000000)
+            author: issueUser(),
+            createdAt: Date(timeIntervalSince1970: 1700000000),
+            publishedAt: Date(timeIntervalSince1970: 1700000000)
         )
     }
 }
