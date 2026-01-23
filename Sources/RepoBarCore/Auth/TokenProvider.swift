@@ -26,7 +26,7 @@ public protocol TokenProvider: Sendable {
 }
 
 /// Errors that can occur during token operations.
-public enum TokenError: Error, LocalizedError {
+public enum TokenError: Error, LocalizedError, Sendable {
     case notFound
     case saveFailed(String)
     case deleteFailed(String)

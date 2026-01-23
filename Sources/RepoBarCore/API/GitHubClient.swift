@@ -43,18 +43,27 @@ public actor GitHubClient {
         perPage: Int = 30,
         page: Int = 1
     ) async throws -> [Repository] {
-        var components = URLComponents(string: "\(apiHost)/user/repos")!
+        guard var components = URLComponents(string: "\(apiHost)/user/repos") else {
+            throw GitHubError.malformedURL
+        }
         components.queryItems = [
             URLQueryItem(name: "sort", value: sort.rawValue),
             URLQueryItem(name: "direction", value: direction.rawValue),
             URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
             URLQueryItem(name: "page", value: String(page)),
         ]
-        return try await request(url: components.url!)
+        guard let url = components.url else {
+            throw GitHubError.malformedURL
+        }
+        return try await request(url: url)
     }
 
     /// Fetch a specific repository.
     public func repository(owner: String, name: String) async throws -> Repository {
+        guard !owner.isEmpty, !name.isEmpty,
+              !owner.contains("/"), !name.contains("/") else {
+            throw GitHubError.invalidRequest("Invalid owner or repository name")
+        }
         try await request(endpoint: "/repos/\(owner)/\(name)")
     }
 
@@ -66,7 +75,7 @@ public actor GitHubClient {
     }
 
     private func request<T: Decodable>(url: URL) async throws -> T {
-        guard let token = tokenStore.accessToken() else {
+        guard let token = await tokenStore.accessToken() else {
             throw GitHubError.unauthorized
         }
 
@@ -77,7 +86,13 @@ public actor GitHubClient {
 
         logger.debug("GET \(url)")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch let error as URLError {
+            throw GitHubError.networkError(error.localizedDescription)
+        }
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw GitHubError.invalidResponse
@@ -107,13 +122,16 @@ public actor GitHubClient {
 
 // MARK: - Supporting Types
 
-public enum GitHubError: Error, LocalizedError {
+public enum GitHubError: Error, LocalizedError, Sendable {
     case unauthorized
     case forbidden
     case notFound
     case rateLimited(resetAt: Date)
     case httpError(statusCode: Int)
     case invalidResponse
+    case malformedURL
+    case invalidRequest(String)
+    case networkError(String)
 
     public var errorDescription: String? {
         switch self {
@@ -131,6 +149,12 @@ public enum GitHubError: Error, LocalizedError {
             return "HTTP error \(code)"
         case .invalidResponse:
             return "Invalid response from server"
+        case .malformedURL:
+            return "Failed to construct request URL"
+        case .invalidRequest(let reason):
+            return "Invalid request: \(reason)"
+        case .networkError(let reason):
+            return "Network error: \(reason)"
         }
     }
 }

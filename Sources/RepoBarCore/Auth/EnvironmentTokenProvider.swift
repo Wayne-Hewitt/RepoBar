@@ -2,6 +2,9 @@ import Foundation
 
 /// Token provider that reads from environment variables.
 /// Used on Windows as the primary authentication method.
+///
+/// Note: Uses @unchecked Sendable because this class has no mutable state
+/// and ProcessInfo.processInfo.environment is thread-safe.
 public final class EnvironmentTokenProvider: TokenProvider, @unchecked Sendable {
     public static let shared = EnvironmentTokenProvider()
 
