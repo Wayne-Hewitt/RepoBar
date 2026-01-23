@@ -1,0 +1,17 @@
+import ArgumentParser
+import RepoBarCore
+
+@main
+struct RepoBar: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "repobar",
+        abstract: "GitHub repository management from the command line",
+        version: RepoBarCore.version,
+        subcommands: [
+            ReposCommand.self,
+            UserCommand.self,
+            AuthCommand.self,
+        ],
+        defaultSubcommand: ReposCommand.self
+    )
+}
