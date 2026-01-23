@@ -9,6 +9,11 @@ public actor GitHubClient {
     private let tokenStore: TokenStore
     private var apiHost: URL
 
+    // Rate limit tracking
+    private var rateLimitRemaining: Int?
+    private var rateLimitTotal: Int?
+    private var rateLimitReset: Date?
+
     public init(
         tokenStore: TokenStore = .shared,
         apiHost: URL = URL(string: "https://api.github.com")!
@@ -29,12 +34,25 @@ public actor GitHubClient {
         logger.info("API host set to \(host)")
     }
 
-    // MARK: - API Methods
+    // MARK: - Rate Limit Info
+
+    /// Get current rate limit status.
+    public func rateLimitStatus() -> RateLimitStatus {
+        RateLimitStatus(
+            remaining: rateLimitRemaining,
+            total: rateLimitTotal,
+            resetAt: rateLimitReset
+        )
+    }
+
+    // MARK: - User API
 
     /// Fetch the authenticated user's profile.
     public func currentUser() async throws -> User {
         try await request(endpoint: "/user")
     }
+
+    // MARK: - Repository API
 
     /// Fetch repositories for the authenticated user.
     public func repositories(
@@ -43,38 +61,170 @@ public actor GitHubClient {
         perPage: Int = 30,
         page: Int = 1
     ) async throws -> [Repository] {
-        guard var components = URLComponents(string: "\(apiHost)/user/repos") else {
-            throw GitHubError.malformedURL
-        }
-        components.queryItems = [
+        let (repos, _): ([Repository], PaginationInfo) = try await requestWithPagination(
+            endpoint: "/user/repos",
+            queryItems: [
+                URLQueryItem(name: "sort", value: sort.rawValue),
+                URLQueryItem(name: "direction", value: direction.rawValue),
+                URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
+                URLQueryItem(name: "page", value: String(page)),
+            ]
+        )
+        return repos
+    }
+
+    /// Fetch repositories with pagination info.
+    public func repositoriesPaginated(
+        sort: RepoSort = .pushed,
+        direction: SortDirection = .desc,
+        perPage: Int = 30,
+        page: Int = 1
+    ) async throws -> PaginatedResponse<Repository> {
+        let (repos, pagination): ([Repository], PaginationInfo) = try await requestWithPagination(
+            endpoint: "/user/repos",
+            queryItems: [
+                URLQueryItem(name: "sort", value: sort.rawValue),
+                URLQueryItem(name: "direction", value: direction.rawValue),
+                URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
+                URLQueryItem(name: "page", value: String(page)),
+            ]
+        )
+        return PaginatedResponse(items: repos, pagination: pagination)
+    }
+
+    /// Fetch a specific repository.
+    public func repository(owner: String, name: String) async throws -> Repository {
+        try validateOwnerAndName(owner: owner, name: name)
+        return try await request(endpoint: "/repos/\(owner)/\(name)")
+    }
+
+    // MARK: - Issues API
+
+    /// Fetch issues for a repository.
+    public func issues(
+        owner: String,
+        name: String,
+        state: IssueState? = nil,
+        sort: IssueSort = .created,
+        direction: SortDirection = .desc,
+        perPage: Int = 30,
+        page: Int = 1
+    ) async throws -> [Issue] {
+        try validateOwnerAndName(owner: owner, name: name)
+
+        var queryItems = [
             URLQueryItem(name: "sort", value: sort.rawValue),
             URLQueryItem(name: "direction", value: direction.rawValue),
             URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
             URLQueryItem(name: "page", value: String(page)),
         ]
-        guard let url = components.url else {
-            throw GitHubError.malformedURL
+        if let state = state {
+            queryItems.append(URLQueryItem(name: "state", value: state.rawValue))
         }
-        return try await request(url: url)
+
+        let (issues, _): ([Issue], PaginationInfo) = try await requestWithPagination(
+            endpoint: "/repos/\(owner)/\(name)/issues",
+            queryItems: queryItems
+        )
+        return issues
     }
 
-    /// Fetch a specific repository.
-    public func repository(owner: String, name: String) async throws -> Repository {
+    // MARK: - Pull Requests API
+
+    /// Fetch pull requests for a repository.
+    public func pullRequests(
+        owner: String,
+        name: String,
+        state: PullRequestState? = nil,
+        sort: PullRequestSort = .created,
+        direction: SortDirection = .desc,
+        perPage: Int = 30,
+        page: Int = 1
+    ) async throws -> [PullRequest] {
+        try validateOwnerAndName(owner: owner, name: name)
+
+        var queryItems = [
+            URLQueryItem(name: "sort", value: sort.rawValue),
+            URLQueryItem(name: "direction", value: direction.rawValue),
+            URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
+            URLQueryItem(name: "page", value: String(page)),
+        ]
+        if let state = state {
+            queryItems.append(URLQueryItem(name: "state", value: state.rawValue))
+        }
+
+        let (prs, _): ([PullRequest], PaginationInfo) = try await requestWithPagination(
+            endpoint: "/repos/\(owner)/\(name)/pulls",
+            queryItems: queryItems
+        )
+        return prs
+    }
+
+    // MARK: - Releases API
+
+    /// Fetch releases for a repository.
+    public func releases(
+        owner: String,
+        name: String,
+        perPage: Int = 30,
+        page: Int = 1
+    ) async throws -> [Release] {
+        try validateOwnerAndName(owner: owner, name: name)
+
+        let (releases, _): ([Release], PaginationInfo) = try await requestWithPagination(
+            endpoint: "/repos/\(owner)/\(name)/releases",
+            queryItems: [
+                URLQueryItem(name: "per_page", value: String(min(perPage, 100))),
+                URLQueryItem(name: "page", value: String(page)),
+            ]
+        )
+        return releases
+    }
+
+    /// Fetch the latest release for a repository.
+    public func latestRelease(owner: String, name: String) async throws -> Release? {
+        try validateOwnerAndName(owner: owner, name: name)
+        do {
+            return try await request(endpoint: "/repos/\(owner)/\(name)/releases/latest")
+        } catch GitHubError.notFound {
+            return nil
+        }
+    }
+
+    // MARK: - Internal Helpers
+
+    private func validateOwnerAndName(owner: String, name: String) throws {
         guard !owner.isEmpty, !name.isEmpty,
               !owner.contains("/"), !name.contains("/") else {
             throw GitHubError.invalidRequest("Invalid owner or repository name")
         }
-        try await request(endpoint: "/repos/\(owner)/\(name)")
     }
-
-    // MARK: - Internal
 
     private func request<T: Decodable>(endpoint: String) async throws -> T {
         let url = apiHost.appendingPathComponent(endpoint)
         return try await request(url: url)
     }
 
+    private func requestWithPagination<T: Decodable>(
+        endpoint: String,
+        queryItems: [URLQueryItem]
+    ) async throws -> (T, PaginationInfo) {
+        guard var components = URLComponents(string: "\(apiHost)\(endpoint)") else {
+            throw GitHubError.malformedURL
+        }
+        components.queryItems = queryItems
+        guard let url = components.url else {
+            throw GitHubError.malformedURL
+        }
+        return try await requestWithPagination(url: url)
+    }
+
     private func request<T: Decodable>(url: URL) async throws -> T {
+        let (result, _): (T, PaginationInfo) = try await requestWithPagination(url: url)
+        return result
+    }
+
+    private func requestWithPagination<T: Decodable>(url: URL) async throws -> (T, PaginationInfo) {
         guard let token = await tokenStore.accessToken() else {
             throw GitHubError.unauthorized
         }
@@ -98,18 +248,26 @@ public actor GitHubClient {
             throw GitHubError.invalidResponse
         }
 
+        // Update rate limit tracking
+        updateRateLimits(from: httpResponse)
+
+        // Parse pagination from Link header
+        let pagination = PaginationInfo.parse(
+            linkHeader: httpResponse.value(forHTTPHeaderField: "Link")
+        )
+
         switch httpResponse.statusCode {
         case 200...299:
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             decoder.dateDecodingStrategy = .iso8601
-            return try decoder.decode(T.self, from: data)
+            let result = try decoder.decode(T.self, from: data)
+            return (result, pagination)
         case 401:
             throw GitHubError.unauthorized
         case 403:
-            if let resetHeader = httpResponse.value(forHTTPHeaderField: "X-RateLimit-Reset"),
-               let resetTime = Double(resetHeader) {
-                throw GitHubError.rateLimited(resetAt: Date(timeIntervalSince1970: resetTime))
+            if let resetAt = rateLimitReset, rateLimitRemaining == 0 {
+                throw GitHubError.rateLimited(resetAt: resetAt)
             }
             throw GitHubError.forbidden
         case 404:
@@ -118,9 +276,44 @@ public actor GitHubClient {
             throw GitHubError.httpError(statusCode: httpResponse.statusCode)
         }
     }
+
+    private func updateRateLimits(from response: HTTPURLResponse) {
+        if let remaining = response.value(forHTTPHeaderField: "X-RateLimit-Remaining"),
+           let remainingInt = Int(remaining) {
+            rateLimitRemaining = remainingInt
+        }
+        if let total = response.value(forHTTPHeaderField: "X-RateLimit-Limit"),
+           let totalInt = Int(total) {
+            rateLimitTotal = totalInt
+        }
+        if let reset = response.value(forHTTPHeaderField: "X-RateLimit-Reset"),
+           let resetDouble = Double(reset) {
+            rateLimitReset = Date(timeIntervalSince1970: resetDouble)
+        }
+
+        if let remaining = rateLimitRemaining, remaining < 100 {
+            logger.warning("Rate limit low: \(remaining) remaining")
+        }
+    }
 }
 
 // MARK: - Supporting Types
+
+public struct RateLimitStatus: Sendable {
+    public let remaining: Int?
+    public let total: Int?
+    public let resetAt: Date?
+
+    public var isLow: Bool {
+        guard let remaining = remaining else { return false }
+        return remaining < 100
+    }
+
+    public var percentUsed: Double? {
+        guard let remaining = remaining, let total = total, total > 0 else { return nil }
+        return Double(total - remaining) / Double(total) * 100
+    }
+}
 
 public enum GitHubError: Error, LocalizedError, Sendable {
     case unauthorized
@@ -161,6 +354,14 @@ public enum GitHubError: Error, LocalizedError, Sendable {
 
 public enum RepoSort: String, Sendable {
     case created, updated, pushed, fullName = "full_name"
+}
+
+public enum IssueSort: String, Sendable {
+    case created, updated, comments
+}
+
+public enum PullRequestSort: String, Sendable {
+    case created, updated, popularity, longRunning = "long-running"
 }
 
 public enum SortDirection: String, Sendable {

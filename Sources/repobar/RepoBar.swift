@@ -9,8 +9,13 @@ struct RepoBar: AsyncParsableCommand {
         version: RepoBarCore.version,
         subcommands: [
             ReposCommand.self,
+            RepoCommand.self,
+            IssuesCommand.self,
+            PullsCommand.self,
+            ReleasesCommand.self,
             UserCommand.self,
             AuthCommand.self,
+            RateLimitCommand.self,
         ],
         defaultSubcommand: ReposCommand.self
     )
