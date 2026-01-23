@@ -13,6 +13,7 @@ struct RepoBar: AsyncParsableCommand {
             IssuesCommand.self,
             PullsCommand.self,
             ReleasesCommand.self,
+            LocalCommand.self,
             UserCommand.self,
             AuthCommand.self,
             RateLimitCommand.self,
