@@ -1,14 +1,14 @@
 import Foundation
 
 /// Simple table formatter for CLI output.
-public struct TableFormatter {
+public struct TableFormatter: Sendable {
     /// Column definition.
-    public struct Column {
+    public struct Column: Sendable {
         public let header: String
         public let alignment: Alignment
         public let minWidth: Int
 
-        public enum Alignment {
+        public enum Alignment: Sendable {
             case left, right, center
         }
 
@@ -90,7 +90,7 @@ public struct TableFormatter {
 
     // MARK: - Border Styles
 
-    public enum BorderStyle {
+    public enum BorderStyle: Sendable {
         case simple      // Space-separated with dashes
         case compact     // Minimal spacing
         case pipes       // Markdown-style pipes

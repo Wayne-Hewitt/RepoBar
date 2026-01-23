@@ -1,8 +1,11 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 /// ANSI escape codes for terminal styling.
 /// Works on modern Windows 10+ terminals and all Unix terminals.
-public enum TerminalStyle {
+public enum TerminalStyle: Sendable {
     // MARK: - Colors (Foreground)
     case black, red, green, yellow, blue, magenta, cyan, white
     case brightBlack, brightRed, brightGreen, brightYellow
@@ -54,9 +57,12 @@ public enum TerminalStyle {
 }
 
 /// Terminal output helper with color support detection.
-public struct Terminal {
-    /// Whether color output is enabled.
-    public static var colorEnabled: Bool = {
+public struct Terminal: Sendable {
+    /// Lock for thread-safe access to colorEnabled.
+    private static let colorEnabledLock = NSLock()
+
+    /// Internal storage for colorEnabled state.
+    private static var _colorEnabled: Bool = {
         // Check NO_COLOR environment variable (https://no-color.org/)
         if ProcessInfo.processInfo.environment["NO_COLOR"] != nil {
             return false
@@ -69,14 +75,40 @@ public struct Terminal {
             }
         }
 
+        // On Windows, try to enable virtual terminal processing
+        #if os(Windows)
+        enableWindowsVirtualTerminal()
+        #endif
+
         // Check if stdout is a TTY
         return isatty(FileHandle.standardOutput.fileDescriptor) != 0
     }()
 
-    /// Force color output on or off.
-    public static func setColorEnabled(_ enabled: Bool) {
-        colorEnabled = enabled
+    /// Whether color output is enabled (thread-safe).
+    public static var colorEnabled: Bool {
+        colorEnabledLock.lock()
+        defer { colorEnabledLock.unlock() }
+        return _colorEnabled
     }
+
+    /// Force color output on or off (thread-safe).
+    public static func setColorEnabled(_ enabled: Bool) {
+        colorEnabledLock.lock()
+        defer { colorEnabledLock.unlock() }
+        _colorEnabled = enabled
+    }
+
+    #if os(Windows)
+    /// Enable ANSI escape sequence processing on Windows console.
+    private static func enableWindowsVirtualTerminal() {
+        let handle = GetStdHandle(STD_OUTPUT_HANDLE)
+        guard handle != INVALID_HANDLE_VALUE else { return }
+        var mode: DWORD = 0
+        guard GetConsoleMode(handle, &mode) else { return }
+        mode |= DWORD(ENABLE_VIRTUAL_TERMINAL_PROCESSING)
+        _ = SetConsoleMode(handle, mode)
+    }
+    #endif
 
     /// Apply styles to a string.
     public static func styled(_ text: String, _ styles: TerminalStyle...) -> String {

@@ -15,15 +15,19 @@ struct TerminalStyleTests {
 
     @Test("Terminal styled returns plain text when color disabled")
     func styledNoColor() {
+        let original = Terminal.colorEnabled
+        defer { Terminal.setColorEnabled(original) }
+
         Terminal.setColorEnabled(false)
         let result = Terminal.styled("test", .red)
         #expect(result == "test")
-        // Reset for other tests
-        Terminal.setColorEnabled(true)
     }
 
     @Test("Terminal styled applies codes when color enabled")
     func styledWithColor() {
+        let original = Terminal.colorEnabled
+        defer { Terminal.setColorEnabled(original) }
+
         Terminal.setColorEnabled(true)
         let result = Terminal.styled("test", .red)
         #expect(result.contains("\u{001B}[31m"))
@@ -33,6 +37,9 @@ struct TerminalStyleTests {
 
     @Test("Convenience color methods work")
     func convenienceMethods() {
+        let original = Terminal.colorEnabled
+        defer { Terminal.setColorEnabled(original) }
+
         Terminal.setColorEnabled(true)
         #expect(Terminal.red("x").contains("31m"))
         #expect(Terminal.green("x").contains("32m"))
@@ -43,6 +50,9 @@ struct TerminalStyleTests {
 
     @Test("String extension styled works")
     func stringExtension() {
+        let original = Terminal.colorEnabled
+        defer { Terminal.setColorEnabled(original) }
+
         Terminal.setColorEnabled(true)
         let result = "hello".styled(.cyan, .bold)
         #expect(result.contains("\u{001B}[36m"))

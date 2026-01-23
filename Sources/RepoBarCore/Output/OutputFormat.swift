@@ -19,7 +19,7 @@ public enum OutputFormat: String, CaseIterable, Sendable {
 }
 
 /// CSV formatter for data export.
-public struct CSVFormatter {
+public struct CSVFormatter: Sendable {
     private var rows: [[String]] = []
     private let headers: [String]
 
@@ -52,8 +52,8 @@ public struct CSVFormatter {
     }
 
     private func escapeCSV(_ value: String) -> String {
-        // If value contains comma, quote, or newline, wrap in quotes
-        if value.contains(",") || value.contains("\"") || value.contains("\n") {
+        // If value contains comma, quote, newline, or carriage return, wrap in quotes (per RFC 4180)
+        if value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r") {
             let escaped = value.replacingOccurrences(of: "\"", with: "\"\"")
             return "\"\(escaped)\""
         }
