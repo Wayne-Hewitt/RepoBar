@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -28,7 +31,7 @@ jobs:
     - name: Create Archive
       run: |
         mkdir -p release
-        cp .build/release/repobar.exe release/
+        cp .build/x86_64-unknown-windows-msvc/release/repobar.exe release/
         Compress-Archive -Path release/* -DestinationPath repobar-windows-x64.zip
 
     - name: Generate Checksum
