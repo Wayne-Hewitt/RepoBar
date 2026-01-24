@@ -11,6 +11,8 @@ public actor GitHubClient {
     private let logger = Logger(label: "com.repobar.github")
     private let tokenStore: TokenStore
     private var apiHost: URL
+    private let cache: ResponseCache
+    private let retryPolicy: RetryPolicy
 
     // Rate limit tracking
     private var rateLimitRemaining: Int?
@@ -19,10 +21,14 @@ public actor GitHubClient {
 
     public init(
         tokenStore: TokenStore = .shared,
-        apiHost: URL = URL(string: "https://api.github.com")!
+        apiHost: URL = URL(string: "https://api.github.com")!,
+        cache: ResponseCache = .shared,
+        retryPolicy: RetryPolicy = .default
     ) {
         self.tokenStore = tokenStore
         self.apiHost = apiHost
+        self.cache = cache
+        self.retryPolicy = retryPolicy
     }
 
     /// Create a client configured from user settings.
@@ -53,6 +59,19 @@ public actor GitHubClient {
             total: rateLimitTotal,
             resetAt: rateLimitReset
         )
+    }
+
+    // MARK: - Cache Management
+
+    /// Get cache statistics.
+    public func cacheStats() async -> CacheStats {
+        await cache.stats()
+    }
+
+    /// Clear the response cache.
+    public func clearCache() async {
+        await cache.clear()
+        logger.info("Response cache cleared")
     }
 
     // MARK: - User API
@@ -282,10 +301,47 @@ public actor GitHubClient {
             throw GitHubError.unauthorized
         }
 
+        var attempt = 0
+        var lastError: Error?
+
+        while attempt <= retryPolicy.maxRetries {
+            if attempt > 0 {
+                let delay = retryPolicy.delay(forAttempt: attempt)
+                logger.info("Retry attempt \(attempt) after \(String(format: "%.1f", delay))s delay")
+                try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }
+
+            do {
+                let result: (T, PaginationInfo) = try await executeRequest(url: url, token: token)
+                return result
+            } catch {
+                lastError = error
+
+                // Check if we should retry
+                if retryPolicy.shouldRetry(error: error, attempt: attempt) {
+                    attempt += 1
+                    continue
+                }
+
+                // Not retryable, throw immediately
+                throw error
+            }
+        }
+
+        // Exhausted retries
+        throw lastError ?? GitHubError.networkError("Request failed after \(retryPolicy.maxRetries) retries")
+    }
+
+    private func executeRequest<T: Decodable>(url: URL, token: String) async throws -> (T, PaginationInfo) {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
+
+        // Add ETag for conditional request if we have a cached version
+        if let cachedEtag = await cache.etag(for: url) {
+            request.setValue(cachedEtag, forHTTPHeaderField: "If-None-Match")
+        }
 
         logger.debug("GET \(url)")
 
@@ -310,21 +366,57 @@ public actor GitHubClient {
         )
 
         switch httpResponse.statusCode {
+        case 304:
+            // Not Modified - use cached response
+            if let cached = await cache.get(for: url) {
+                logger.debug("Using cached response for \(url)")
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                decoder.dateDecodingStrategy = .iso8601
+                let result = try decoder.decode(T.self, from: cached.data)
+                return (result, pagination)
+            }
+            // Cache miss despite 304 - shouldn't happen, but fall through to error
+            throw GitHubError.invalidResponse
+
         case 200...299:
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             decoder.dateDecodingStrategy = .iso8601
             let result = try decoder.decode(T.self, from: data)
+
+            // Cache the response if we have an ETag
+            if let etag = httpResponse.value(forHTTPHeaderField: "ETag") {
+                await cache.set(data: data, etag: etag, for: url)
+                logger.debug("Cached response for \(url) with ETag \(etag)")
+            }
+
             return (result, pagination)
+
         case 401:
             throw GitHubError.unauthorized
+
         case 403:
             if let resetAt = rateLimitReset, rateLimitRemaining == 0 {
                 throw GitHubError.rateLimited(resetAt: resetAt)
             }
             throw GitHubError.forbidden
+
         case 404:
             throw GitHubError.notFound
+
+        case 429:
+            // Rate limited - check Retry-After header
+            if let retryAfter = httpResponse.value(forHTTPHeaderField: "Retry-After"),
+               let seconds = Double(retryAfter) {
+                let resetAt = Date().addingTimeInterval(seconds)
+                throw GitHubError.rateLimited(resetAt: resetAt)
+            }
+            throw GitHubError.rateLimited(resetAt: rateLimitReset ?? Date().addingTimeInterval(60))
+
+        case 500...599:
+            throw GitHubError.httpError(statusCode: httpResponse.statusCode)
+
         default:
             throw GitHubError.httpError(statusCode: httpResponse.statusCode)
         }
