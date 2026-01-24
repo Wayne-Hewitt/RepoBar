@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Mock URL protocol for testing HTTP requests without network access.
 /// Thread-safe implementation using a lock for static mutable properties.
@@ -7,7 +10,7 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
 
     /// Internal storage for request handler.
-    private static var _requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+    nonisolated(unsafe) private static var _requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
 
     /// Handler for incoming requests. Set this before running tests.
     static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))? {
@@ -24,7 +27,7 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     /// Internal storage for recorded requests.
-    private static var _recordedRequests: [URLRequest] = []
+    nonisolated(unsafe) private static var _recordedRequests: [URLRequest] = []
 
     /// Recorded requests for verification.
     static var recordedRequests: [URLRequest] {

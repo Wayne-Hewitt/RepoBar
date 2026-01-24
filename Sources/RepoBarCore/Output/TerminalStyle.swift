@@ -1,6 +1,7 @@
 import Foundation
 #if os(Windows)
 import WinSDK
+import ucrt
 #endif
 
 /// ANSI escape codes for terminal styling.
@@ -62,7 +63,7 @@ public struct Terminal: Sendable {
     private static let colorEnabledLock = NSLock()
 
     /// Internal storage for colorEnabled state.
-    private static var _colorEnabled: Bool = {
+    nonisolated(unsafe) private static var _colorEnabled: Bool = {
         // Check NO_COLOR environment variable (https://no-color.org/)
         if ProcessInfo.processInfo.environment["NO_COLOR"] != nil {
             return false
@@ -78,10 +79,17 @@ public struct Terminal: Sendable {
         // On Windows, try to enable virtual terminal processing
         #if os(Windows)
         enableWindowsVirtualTerminal()
-        #endif
-
-        // Check if stdout is a TTY
+        // Check if stdout is a TTY using Windows API
+        let handle = GetStdHandle(STD_OUTPUT_HANDLE)
+        if handle == INVALID_HANDLE_VALUE {
+            return false
+        }
+        var mode: DWORD = 0
+        return GetConsoleMode(handle, &mode)
+        #else
+        // Check if stdout is a TTY on Unix
         return isatty(FileHandle.standardOutput.fileDescriptor) != 0
+        #endif
     }()
 
     /// Whether color output is enabled (thread-safe).

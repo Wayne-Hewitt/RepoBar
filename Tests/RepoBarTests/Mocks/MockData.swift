@@ -11,8 +11,7 @@ enum MockData {
         login: String = "testuser",
         name: String? = "Test User",
         email: String? = "test@example.com",
-        avatarUrl: String = "https://avatars.githubusercontent.com/u/12345",
-        bio: String? = "Test bio"
+        avatarUrl: String = "https://avatars.githubusercontent.com/u/12345"
     ) -> User {
         User(
             id: id,
@@ -22,11 +21,9 @@ enum MockData {
             avatarUrl: avatarUrl,
             htmlUrl: "https://github.com/\(login)",
             publicRepos: 10,
+            publicGists: 5,
             followers: 100,
-            following: 50,
-            bio: bio,
-            company: "Test Corp",
-            location: "Test City"
+            following: 50
         )
     }
 

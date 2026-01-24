@@ -100,9 +100,7 @@ struct ReleasesCommand: AsyncParsableCommand {
             print("\nURL: \(release.htmlUrl)")
         } else {
             if let published = release.publishedAt {
-                let formatter = RelativeDateTimeFormatter()
-                formatter.unitsStyle = .abbreviated
-                print("  \(formatter.localizedString(for: published, relativeTo: Date()))")
+                print("  \(published.relativeString(style: .abbreviated))")
             }
         }
     }

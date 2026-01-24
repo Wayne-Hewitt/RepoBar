@@ -86,7 +86,7 @@ public actor WindowsCredentialProvider: CredentialProvider {
 
     public func listAccounts(service: String) async throws -> [String] {
         let filter = "\(service)/*"
-        var credentialsPtr: UnsafeMutablePointer<PCREDENTIALW>?
+        var credentialsPtr: UnsafeMutablePointer<PCREDENTIALW?>?
         var count: DWORD = 0
 
         let success = filter.withCString(encodedAs: UTF16.self) { filterPtr in
@@ -107,8 +107,8 @@ public actor WindowsCredentialProvider: CredentialProvider {
 
         var accounts: [String] = []
         for i in 0..<Int(count) {
-            if let credential = credentialsPtr?[i]?.pointee,
-               let userName = credential.UserName {
+            if let credentialPtr = credentialsPtr?[i],
+               let userName = credentialPtr.pointee.UserName {
                 let name = String(decodingCString: userName, as: UTF16.self)
                 accounts.append(name)
             }

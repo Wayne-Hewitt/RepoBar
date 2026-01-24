@@ -57,9 +57,7 @@ struct RepoCommand: AsyncParsableCommand {
             }
 
             if let pushed = repo.pushedAt {
-                let formatter = RelativeDateTimeFormatter()
-                formatter.unitsStyle = .full
-                print("Last Push: \(formatter.localizedString(for: pushed, relativeTo: Date()))")
+                print("Last Push: \(pushed.relativeString(style: .full))")
             }
 
             print("\nURL: \(repo.htmlUrl)")

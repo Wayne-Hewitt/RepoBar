@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Manages authentication state and credential storage.
 /// Supports multiple GitHub hosts and accounts.

@@ -158,8 +158,6 @@ struct ReposCommand: AsyncParsableCommand {
 
     private func formatRelativeDate(_ date: Date?) -> String {
         guard let date = date else { return "-" }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        return formatter.localizedString(for: date, relativeTo: Date())
+        return date.relativeString(style: .abbreviated)
     }
 }

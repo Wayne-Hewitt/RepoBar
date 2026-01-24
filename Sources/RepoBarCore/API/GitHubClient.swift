@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Logging
 
 /// Lightweight GitHub REST API client.
@@ -117,11 +120,11 @@ public actor GitHubClient {
         perPage: Int = 30,
         page: Int = 1
     ) async throws -> [Issue] {
-        let (issues, _) = try await issuesPaginated(
+        let response = try await issuesPaginated(
             owner: owner, name: name, state: state, sort: sort,
             direction: direction, perPage: perPage, page: page
         )
-        return issues.items
+        return response.items
     }
 
     /// Fetch issues with pagination info.

@@ -108,9 +108,7 @@ struct LocalCommand: AsyncParsableCommand {
 
             // Last commit
             if let date = repo.lastCommitDate {
-                let formatter = RelativeDateTimeFormatter()
-                formatter.unitsStyle = .abbreviated
-                let timeAgo = formatter.localizedString(for: date, relativeTo: Date())
+                let timeAgo = date.relativeString(style: .abbreviated)
 
                 if let message = repo.lastCommitMessage {
                     let truncated = message.count > 50 ? String(message.prefix(47)) + "..." : message
