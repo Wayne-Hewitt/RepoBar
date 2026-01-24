@@ -3,14 +3,15 @@
 **Date:** January 2026
 **Branch:** `feature/windows-port`
 **PR Status:** Open, ready for review
+**Target Platform:** Windows only (macOS app already exists separately)
 
 ---
 
 ## Executive Summary
 
-RepoBar is a macOS menu bar application for GitHub repository management. This project ports the core functionality to Windows as a cross-platform CLI tool, with the foundation laid for a future Tauri-based system tray UI.
+RepoBar is a macOS menu bar application for GitHub repository management. This project ports the core functionality to **Windows only** as a CLI tool, with the foundation laid for a future Tauri-based system tray UI. The macOS app already exists as a separate SwiftUI-based application, so this port focuses exclusively on Windows.
 
-**Current State:** The CLI is fully functional on Windows with 89 passing tests. All 9 implementation phases are complete. The PR contains 18 commits implementing the full feature set.
+**Current State:** The CLI is fully functional on Windows with 89 passing tests. All 9 implementation phases are complete. CI/CD is configured for Windows-only builds.
 
 ---
 
@@ -50,7 +51,7 @@ Sources/
 │   │   └── CacheCommand.swift  # Response cache management
 │   └── Utilities/
 │
-├── RepoBarCore/                # Cross-platform library
+├── RepoBarCore/                # Core library
 │   ├── API/
 │   │   ├── GitHubClient.swift  # REST API client (actor)
 │   │   ├── Pagination.swift    # Link header parsing
@@ -60,7 +61,7 @@ Sources/
 │   │   ├── AuthManager.swift   # Credential coordination (actor)
 │   │   ├── TokenStore.swift    # Token access (actor)
 │   │   ├── WindowsCredentialProvider.swift  # Windows Credential Manager
-│   │   ├── FileCredentialProvider.swift     # Cross-platform fallback
+│   │   ├── FileCredentialProvider.swift     # Fallback storage
 │   │   └── EnvironmentTokenProvider.swift   # GITHUB_TOKEN
 │   ├── Config/
 │   │   ├── Settings.swift      # Settings model
@@ -94,19 +95,21 @@ Tests/
 
 ### Key Technical Decisions
 
-1. **Swift Concurrency:** Heavy use of actors (`GitHubClient`, `AuthManager`, `TokenStore`, `SettingsStore`, `ResponseCache`) for thread safety
+1. **Windows-Only Target:** macOS/Linux builds removed from CI since macOS app exists separately
 
-2. **Platform Abstraction:**
-   - `#if canImport(FoundationNetworking)` for networking types on Windows/Linux
+2. **Swift Concurrency:** Heavy use of actors (`GitHubClient`, `AuthManager`, `TokenStore`, `SettingsStore`, `ResponseCache`) for thread safety
+
+3. **Platform Abstraction:**
+   - `#if canImport(FoundationNetworking)` for networking types on Windows
    - `#if os(Windows)` for Windows-specific code (Credential Manager, console detection)
    - Custom `RelativeDateFormatter` because `RelativeDateTimeFormatter` unavailable on Windows
 
-3. **Authentication Priority:**
+4. **Authentication Priority:**
    1. Environment variable (`GITHUB_TOKEN`)
-   2. Windows Credential Manager (Windows)
+   2. Windows Credential Manager
    3. File-based storage (fallback)
 
-4. **Dependencies:**
+5. **Dependencies:**
    - `swift-argument-parser` - CLI parsing
    - `swift-log` - Logging
    - No other runtime dependencies
@@ -120,7 +123,7 @@ Tests/
 | TTY Detection | `GetConsoleMode` instead of `isatty(fileDescriptor)` |
 | Config Location | `%APPDATA%\repobar\config.json` |
 
-### Recent Session Work (This Session)
+### Session Work Summary
 
 1. **Fixed Windows Build Issues:**
    - Added `FoundationNetworking` imports for `URLRequest`/`URLSession`/`HTTPURLResponse`
@@ -133,7 +136,12 @@ Tests/
    - ETag-based response caching (`ResponseCache.swift`)
    - Cache management CLI command (`CacheCommand.swift`)
 
-3. **Test Results:** 89 tests passing
+3. **CI/CD Updates:**
+   - Removed macOS and Linux builds (macOS app exists separately)
+   - Windows-only CI workflow
+   - Windows-only release workflow with SHA256 checksums
+
+4. **Test Results:** 89 tests passing
 
 ---
 
@@ -154,8 +162,8 @@ Tests/
 
 1. **Publish First Release**
    - CI/CD workflow is ready (`.github/workflows/release.yml`)
-   - Run: Create a GitHub release tag to trigger builds
-   - Artifacts: Windows x64, macOS (arm64/x64), Linux x64
+   - Create a GitHub release tag (e.g., `v1.0.0`) to trigger build
+   - Artifacts: `repobar-windows-x64.zip` + SHA256 checksum
 
 2. **SwiftLint Configuration** (Deferred, low priority)
    - Add `.swiftlint.yml` for code style enforcement
@@ -168,11 +176,10 @@ Tests/
 1. **Windows Installer**
    - Currently using ZIP distribution
    - Could add MSI/MSIX installer for better Windows integration
-   - Consider WinGet package
+   - Consider WinGet package submission
 
 2. **GraphQL Support**
    - Currently REST-only
-   - Apollo-iOS may work on Windows now (untested)
    - Would enable more efficient queries
 
 ### Long-Term (Phase 2 from PRD)
@@ -220,10 +227,10 @@ swift test
 
 ### CI/CD
 
-- **GitHub Actions** configured for Windows, macOS, Linux
+- **GitHub Actions** configured for **Windows only**
 - **Workflows:**
-  - `ci.yml` - Build and test on push/PR
-  - `release.yml` - Multi-platform release builds
+  - `ci.yml` - Build and test on push/PR (Windows)
+  - `release.yml` - Windows release build with SHA256 checksum
 
 ---
 
@@ -231,9 +238,7 @@ swift test
 
 1. **Symbolic Link Warning** - Windows build shows warning about symbolic links (error code 1314). This is cosmetic and doesn't affect the build.
 
-2. **2 Test Failures** - `Terminal styled returns plain text when color disabled` and `Convenience color methods work` - These are test expectation issues, not code bugs. The tests assume colors are disabled but Windows console properly supports ANSI colors.
-
-3. **MockURLProtocol Sendable Warning** - Minor warning about redundant Sendable conformance.
+2. **MockURLProtocol Sendable Warning** - Minor warning about redundant Sendable conformance.
 
 ---
 
@@ -253,6 +258,9 @@ swift test
 ## Git History (Recent Commits)
 
 ```
+540a758 Make CI Windows-only (macOS app already exists)
+a2880a9 Move handoff document to .claude/todos/notes
+5f5a5d6 Add senior developer handoff documentation
 de98685 Add cache command for viewing and managing response cache
 c300d64 Add retry logic and ETag caching to GitHubClient
 5ee6d55 Phase 2: Fix Windows-specific compilation issues
@@ -263,8 +271,6 @@ c300d64 Add retry logic and ETag caching to GitHubClient
 dacee9b Fix Phase 7 code review issues
 0a83cff Phase 7: Advanced authentication with credential storage
 4fbb8a2 Phase 6: Configuration system
-ff25c42 Fix Phase 5 code review issues
-9196924 Add Phase 5: Output & Formatting
 ...
 ```
 
