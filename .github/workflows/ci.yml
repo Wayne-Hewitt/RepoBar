@@ -41,5 +41,5 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: repobar-windows
-        path: .build/release/repobar.exe
+        path: .build/**/release/repobar.exe
         if-no-files-found: warn
