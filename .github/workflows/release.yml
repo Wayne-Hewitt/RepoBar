@@ -27,79 +27,21 @@ jobs:
         cp .build/release/repobar.exe release/
         Compress-Archive -Path release/* -DestinationPath repobar-windows-x64.zip
 
+    - name: Generate Checksum
+      run: |
+        $hash = Get-FileHash repobar-windows-x64.zip -Algorithm SHA256
+        "$($hash.Hash.ToLower())  repobar-windows-x64.zip" | Out-File -Encoding ASCII repobar-windows-x64.zip.sha256
+
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
         name: repobar-windows-x64
-        path: repobar-windows-x64.zip
-
-  build-macos:
-    runs-on: macos-latest
-    name: Build macOS Release
-
-    steps:
-    - uses: actions/checkout@v4
-
-    - name: Setup Swift
-      uses: swift-actions/setup-swift@v2
-      with:
-        swift-version: '6.0'
-
-    - name: Build Release (x86_64)
-      run: swift build -c release --arch x86_64
-
-    - name: Build Release (arm64)
-      run: swift build -c release --arch arm64
-
-    - name: Create Universal Binary
-      run: |
-        mkdir -p release
-        lipo -create \
-          .build/arm64-apple-macosx/release/repobar \
-          .build/x86_64-apple-macosx/release/repobar \
-          -output release/repobar
-        chmod +x release/repobar
-
-    - name: Create Archive
-      run: |
-        cd release
-        tar -czvf ../repobar-macos-universal.tar.gz repobar
-
-    - name: Upload Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: repobar-macos-universal
-        path: repobar-macos-universal.tar.gz
-
-  build-linux:
-    runs-on: ubuntu-latest
-    name: Build Linux Release
-
-    steps:
-    - uses: actions/checkout@v4
-
-    - name: Setup Swift
-      uses: swift-actions/setup-swift@v2
-      with:
-        swift-version: '6.0'
-
-    - name: Build Release
-      run: swift build -c release
-
-    - name: Create Archive
-      run: |
-        mkdir -p release
-        cp .build/release/repobar release/
-        tar -czvf repobar-linux-x64.tar.gz -C release repobar
-
-    - name: Upload Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: repobar-linux-x64
-        path: repobar-linux-x64.tar.gz
+        path: |
+          repobar-windows-x64.zip
+          repobar-windows-x64.zip.sha256
 
   create-release:
-    needs: [build-windows, build-macos, build-linux]
+    needs: [build-windows]
     runs-on: ubuntu-latest
     name: Create GitHub Release
 
@@ -111,23 +53,12 @@ jobs:
       with:
         name: repobar-windows-x64
 
-    - name: Download macOS Artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: repobar-macos-universal
-
-    - name: Download Linux Artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: repobar-linux-x64
-
     - name: Create Release
       uses: softprops/action-gh-release@v1
       with:
         files: |
           repobar-windows-x64.zip
-          repobar-macos-universal.tar.gz
-          repobar-linux-x64.tar.gz
+          repobar-windows-x64.zip.sha256
         generate_release_notes: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

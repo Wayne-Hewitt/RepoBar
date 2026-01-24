@@ -3,9 +3,6 @@ import PackageDescription
 
 let package = Package(
     name: "RepoBar",
-    platforms: [
-        .macOS(.v12),
-    ],
     products: [
         .executable(name: "repobar", targets: ["repobar"]),
         .library(name: "RepoBarCore", targets: ["RepoBarCore"]),
