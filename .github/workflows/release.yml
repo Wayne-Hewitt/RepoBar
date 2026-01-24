@@ -16,6 +16,7 @@ jobs:
     - name: Install Swift
       uses: compnerd/gha-setup-swift@main
       with:
+        swift-version: 6.0.3
         swift-build: 6.0.3-RELEASE
 
     - name: Verify Swift Installation
