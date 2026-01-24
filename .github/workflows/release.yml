@@ -35,17 +35,24 @@ jobs:
         # Copy the executable
         Copy-Item .build/x86_64-unknown-windows-msvc/release/repobar.exe release/
 
-        # Find Swift runtime directory
+        # Find Swift installation root (e.g., C:\Users\runneradmin\AppData\Local\Programs\Swift)
         $swiftBin = (Get-Command swift).Source | Split-Path
-        $runtimeDir = Join-Path (Split-Path (Split-Path $swiftBin)) "Runtimes" | Get-ChildItem -Directory | Select-Object -First 1
-        $runtimeBin = Join-Path $runtimeDir.FullName "usr\bin"
+        # swiftBin is like: C:\...\Swift\Toolchains\6.1.0+Asserts\usr\bin
+        # We need: C:\...\Swift\Runtimes\6.1.0\usr\bin
+        $swiftRoot = Split-Path (Split-Path (Split-Path (Split-Path $swiftBin)))
+        Write-Host "Swift root: $swiftRoot"
 
-        # If runtime dir not found, try the toolchain bin directory
-        if (-not (Test-Path $runtimeBin)) {
+        # Find runtime directory
+        $runtimesDir = Join-Path $swiftRoot "Runtimes"
+        if (Test-Path $runtimesDir) {
+          $runtimeVersion = Get-ChildItem $runtimesDir -Directory | Select-Object -First 1
+          $runtimeBin = Join-Path $runtimeVersion.FullName "usr\bin"
+          Write-Host "Runtime bin: $runtimeBin"
+        } else {
+          # Fallback to toolchain bin
           $runtimeBin = $swiftBin
+          Write-Host "Using toolchain bin as fallback: $runtimeBin"
         }
-
-        Write-Host "Copying Swift runtime DLLs from: $runtimeBin"
 
         # Copy required Swift runtime DLLs
         $dlls = @(
@@ -67,6 +74,7 @@ jobs:
           "swiftObservation.dll"
         )
 
+        Write-Host "Copying Swift runtime DLLs..."
         foreach ($dll in $dlls) {
           $src = Join-Path $runtimeBin $dll
           if (Test-Path $src) {
@@ -91,10 +99,16 @@ jobs:
           if (Test-Path $src) {
             Copy-Item $src release/
             Write-Host "  Copied: $dll"
+          } else {
+            $src = Join-Path $swiftBin $dll
+            if (Test-Path $src) {
+              Copy-Item $src release/
+              Write-Host "  Copied from toolchain: $dll"
+            }
           }
         }
 
-        Write-Host "Release directory contents:"
+        Write-Host "`nRelease directory contents:"
         Get-ChildItem release/
 
         Compress-Archive -Path release/* -DestinationPath repobar-windows-x64.zip
