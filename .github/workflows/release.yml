@@ -13,10 +13,30 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Setup Swift
-      uses: swift-actions/setup-swift@v2
-      with:
-        swift-version: '6.0.2'
+    - name: Install Swift
+      run: |
+        # Download Swift 6.0.3 for Windows
+        $swiftUrl = "https://download.swift.org/swift-6.0.3-release/windows10/swift-6.0.3-RELEASE/swift-6.0.3-RELEASE-windows10.exe"
+        $installerPath = "$env:TEMP\swift-installer.exe"
+
+        Write-Host "Downloading Swift 6.0.3..."
+        Invoke-WebRequest -Uri $swiftUrl -OutFile $installerPath
+
+        Write-Host "Installing Swift..."
+        Start-Process -FilePath $installerPath -ArgumentList "/install", "/quiet", "/norestart" -Wait
+
+        # Add Swift to PATH
+        $swiftPath = "C:\Program Files\Swift\Toolchains\6.0.3+Asserts\usr\bin"
+        $runtimePath = "C:\Program Files\Swift\Runtimes\6.0.3\usr\bin"
+        echo "$swiftPath" >> $env:GITHUB_PATH
+        echo "$runtimePath" >> $env:GITHUB_PATH
+
+        # Set SDKROOT
+        $sdkRoot = "C:\Program Files\Swift\Platforms\6.0.3\Windows.platform\Developer\SDKs\Windows.sdk"
+        echo "SDKROOT=$sdkRoot" >> $env:GITHUB_ENV
+
+    - name: Verify Swift Installation
+      run: swift --version
 
     - name: Build Release
       run: swift build -c release
