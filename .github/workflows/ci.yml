@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, feature/* ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    name: Build and Test (Windows)
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install Swift
+      uses: compnerd/gha-setup-swift@main
+      with:
+        branch: swift-6.1-release
+        tag: 6.1-RELEASE
+
+    - name: Verify Swift Installation
+      run: swift --version
+
+    - name: Cache Swift packages
+      uses: actions/cache@v4
+      with:
+        path: .build
+        key: ${{ runner.os }}-swift-${{ hashFiles('Package.resolved') }}
+        restore-keys: |
+          ${{ runner.os }}-swift-
+
+    - name: Build
+      run: swift build -c release
+
+    - name: Run Tests
+      run: swift test
+
+    - name: Upload Build Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: repobar-windows
+        path: .build/x86_64-unknown-windows-msvc/release/repobar.exe
+        if-no-files-found: warn

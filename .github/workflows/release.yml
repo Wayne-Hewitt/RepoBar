@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    name: Build Windows Release
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install Swift
+      uses: compnerd/gha-setup-swift@main
+      with:
+        branch: swift-6.1-release
+        tag: 6.1-RELEASE
+
+    - name: Verify Swift Installation
+      run: swift --version
+
+    - name: Build Release
+      run: swift build -c release
+
+    - name: Create Archive
+      run: |
+        mkdir -p release
+        cp .build/release/repobar.exe release/
+        Compress-Archive -Path release/* -DestinationPath repobar-windows-x64.zip
+
+    - name: Generate Checksum
+      run: |
+        $hash = Get-FileHash repobar-windows-x64.zip -Algorithm SHA256
+        "$($hash.Hash.ToLower())  repobar-windows-x64.zip" | Out-File -Encoding ASCII repobar-windows-x64.zip.sha256
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: repobar-windows-x64
+        path: |
+          repobar-windows-x64.zip
+          repobar-windows-x64.zip.sha256
+
+  create-release:
+    needs: [build-windows]
+    runs-on: ubuntu-latest
+    name: Create GitHub Release
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download Windows Artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: repobar-windows-x64
+
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          repobar-windows-x64.zip
+          repobar-windows-x64.zip.sha256
+        generate_release_notes: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
