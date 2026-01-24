@@ -34,4 +34,7 @@ DerivedData/
 Thumbs.db
 
 # Claude
-.claude
+.claude/*
+!.claude/todos/
+.claude/todos/*
+!.claude/todos/notes/
