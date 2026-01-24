@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import RepoBarCore
 
-@Suite("Terminal Style Tests")
+@Suite("Terminal Style Tests", .serialized)
 struct TerminalStyleTests {
 
     @Test("ANSI codes are correct")
