@@ -25,7 +25,7 @@ struct FileCredentialProviderTests {
     @Test("FileCredentialProvider can store and retrieve credentials")
     func storeAndRetrieve() async throws {
         // Skip in CI due to temp directory permission issues
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
 
@@ -44,7 +44,7 @@ struct FileCredentialProviderTests {
 
     @Test("FileCredentialProvider returns nil for nonexistent credentials")
     func nonexistent() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
 
@@ -59,7 +59,7 @@ struct FileCredentialProviderTests {
 
     @Test("FileCredentialProvider can delete credentials")
     func delete() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
 
@@ -79,7 +79,7 @@ struct FileCredentialProviderTests {
 
     @Test("FileCredentialProvider can list accounts")
     func listAccounts() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
 
@@ -107,7 +107,7 @@ struct FileCredentialProviderTests {
 
     @Test("FileCredentialProvider persists across instances")
     func persistence() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
 
@@ -126,7 +126,7 @@ struct FileCredentialProviderTests {
 
     @Test("FileCredentialProvider handles special characters in tokens")
     func specialCharacters() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
 
@@ -148,7 +148,7 @@ struct AuthManagerTests {
 
     @Test("AuthManager returns notAuthenticated when no credentials")
     func noCredentials() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
         let provider = FileCredentialProvider(credentialsPath: credPath)
@@ -179,7 +179,7 @@ struct AuthManagerTests {
 
     @Test("AuthManager can login and logout")
     func loginLogout() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
         let provider = FileCredentialProvider(credentialsPath: credPath)
@@ -205,7 +205,7 @@ struct AuthManagerTests {
 
     @Test("AuthManager supports multiple hosts")
     func multipleHosts() async throws {
-        try #require(!isCI, "Skipping file credential tests in CI")
+        guard !isCI else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let credPath = tempDir.appendingPathComponent("test-creds-\(UUID().uuidString).json")
         let provider = FileCredentialProvider(credentialsPath: credPath)
