@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -104,4 +104,39 @@ export async function getPullRequests(owner: string, repo: string, limit: number
  */
 export async function getCommits(owner: string, repo: string, limit: number = 5): Promise<Commit[]> {
   return invoke<Commit[]>('get_commits', { owner, repo, limit });
+}
+
+/**
+ * Get workflow runs (CI runs) for a repository
+ */
+export async function getWorkflowRuns(owner: string, repo: string, limit: number = 10): Promise<WorkflowRun[]> {
+  return invoke<WorkflowRun[]>('get_workflow_runs', { owner, repo, limit });
+}
+
+/**
+ * Get releases for a repository
+ */
+export async function getReleases(owner: string, repo: string, limit: number = 10): Promise<Release[]> {
+  return invoke<Release[]>('get_releases', { owner, repo, limit });
+}
+
+/**
+ * Get tags for a repository
+ */
+export async function getTags(owner: string, repo: string, limit: number = 20): Promise<Tag[]> {
+  return invoke<Tag[]>('get_tags', { owner, repo, limit });
+}
+
+/**
+ * Get branches for a repository
+ */
+export async function getBranches(owner: string, repo: string, limit: number = 20): Promise<Branch[]> {
+  return invoke<Branch[]>('get_branches', { owner, repo, limit });
+}
+
+/**
+ * Get contributors for a repository
+ */
+export async function getContributors(owner: string, repo: string, limit: number = 20): Promise<Contributor[]> {
+  return invoke<Contributor[]>('get_contributors', { owner, repo, limit });
 }

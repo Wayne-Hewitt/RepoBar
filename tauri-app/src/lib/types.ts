@@ -149,3 +149,71 @@ export interface Commit {
   html_url: string;
   commit: CommitDetails;
 }
+
+// Workflow Run (CI) types
+export interface WorkflowRun {
+  id: number;
+  name?: string;
+  status?: string;       // "queued", "in_progress", "completed"
+  conclusion?: string;   // "success", "failure", "cancelled", "skipped"
+  html_url: string;
+  created_at?: string;
+  head_branch?: string;
+  event?: string;
+  actor?: IssueUser;
+}
+
+// Release types
+export interface ReleaseAsset {
+  id: number;
+  name: string;
+  size: number;
+  download_count: number;
+  browser_download_url: string;
+}
+
+export interface Release {
+  id: number;
+  tag_name: string;
+  name?: string;
+  body?: string;
+  html_url: string;
+  draft: boolean;
+  prerelease: boolean;
+  created_at?: string;
+  published_at?: string;
+  author?: IssueUser;
+  assets?: ReleaseAsset[];
+}
+
+// Tag types
+export interface TagCommit {
+  sha: string;
+  url: string;
+}
+
+export interface Tag {
+  name: string;
+  commit: TagCommit;
+}
+
+// Branch types
+export interface BranchCommit {
+  sha: string;
+  url: string;
+}
+
+export interface Branch {
+  name: string;
+  commit: BranchCommit;
+  protected: boolean;
+}
+
+// Contributor types
+export interface Contributor {
+  id: number;
+  login: string;
+  avatar_url?: string;
+  html_url: string;
+  contributions: number;
+}

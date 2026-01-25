@@ -33,7 +33,7 @@
     }
   }
 
-  function handleOpenSection(section: 'issues' | 'prs' | 'commits') {
+  function handleOpenSection(section: 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors') {
     navigationStore.openSection(section);
   }
 
@@ -134,7 +134,7 @@
       </button>
 
       <!-- Releases -->
-      <button class="menu-row" onclick={() => handleOpenUrl(`${repo.html_url}/releases`)}>
+      <button class="menu-row" onclick={() => handleOpenSection('releases')}>
         <svg class="menu-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/>
         </svg>
@@ -145,7 +145,7 @@
       </button>
 
       <!-- CI Runs -->
-      <button class="menu-row" onclick={() => handleOpenUrl(`${repo.html_url}/actions`)}>
+      <button class="menu-row" onclick={() => handleOpenSection('ci-runs')}>
         <svg class="menu-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"/>
         </svg>
@@ -156,7 +156,7 @@
       </button>
 
       <!-- Tags -->
-      <button class="menu-row" onclick={() => handleOpenUrl(`${repo.html_url}/tags`)}>
+      <button class="menu-row" onclick={() => handleOpenSection('tags')}>
         <svg class="menu-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/>
         </svg>
@@ -167,7 +167,7 @@
       </button>
 
       <!-- Branches -->
-      <button class="menu-row" onclick={() => handleOpenUrl(`${repo.html_url}/branches`)}>
+      <button class="menu-row" onclick={() => handleOpenSection('branches')}>
         <svg class="menu-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/>
         </svg>
@@ -178,7 +178,7 @@
       </button>
 
       <!-- Contributors -->
-      <button class="menu-row" onclick={() => handleOpenUrl(`${repo.html_url}/graphs/contributors`)}>
+      <button class="menu-row" onclick={() => handleOpenSection('contributors')}>
         <svg class="menu-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 5.5a3.5 3.5 0 1 1 5.898 2.549 5.508 5.508 0 0 1 3.034 4.084.75.75 0 1 1-1.482.235 4 4 0 0 0-7.9 0 .75.75 0 0 1-1.482-.236A5.507 5.507 0 0 1 3.102 8.05 3.493 3.493 0 0 1 2 5.5ZM11 4a3.001 3.001 0 0 1 2.22 5.018 5.01 5.01 0 0 1 2.56 3.012.749.749 0 0 1-.885.954.752.752 0 0 1-.549-.514 3.507 3.507 0 0 0-2.522-2.372.75.75 0 0 1-.574-.73v-.352a.75.75 0 0 1 .416-.672A1.5 1.5 0 0 0 11 5.5.75.75 0 0 1 11 4Zm-5.5-.5a2 2 0 1 0-.001 3.999A2 2 0 0 0 5.5 3.5Z"/>
         </svg>
