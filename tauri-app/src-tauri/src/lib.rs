@@ -106,16 +106,10 @@ pub fn run() {
             let menu = Menu::with_items(app, &[&refresh, &separator1, &settings, &separator2, &quit])?;
 
             // Create tray icon with ID for later reference
-            // Use default window icon, or fall back to loading from file
+            // Use default window icon - this should be embedded at build time via tauri.conf.json
             let icon = app.default_window_icon()
                 .cloned()
-                .or_else(|| {
-                    // Try to load icon from resources as fallback
-                    let icon_path = app.path().resource_dir().ok()?.join("icons").join("icon.ico");
-                    let icon_data = std::fs::read(&icon_path).ok()?;
-                    tauri::image::Image::from_bytes(&icon_data).ok()
-                })
-                .expect("Failed to load tray icon - ensure icons/icon.ico exists");
+                .expect("Failed to load tray icon - ensure bundle.icon is configured in tauri.conf.json");
 
             let _tray = TrayIconBuilder::with_id("main")
                 .icon(icon)
