@@ -8,36 +8,168 @@ use crate::models::{AuthStatus, HealthStatus, Repository, User};
 #[tauri::command]
 pub async fn get_repos(app: AppHandle, limit: u32) -> Result<Vec<Repository>, RepoBarError> {
     let limit_str = limit.to_string();
-    run_cli_json(&app, &["repos", "--json", "--limit", &limit_str]).await
+
+    // Try bundled CLI first
+    match run_cli_json::<Vec<Repository>>(&app, &["repos", "--json", "--limit", &limit_str]).await {
+        Ok(repos) => return Ok(repos),
+        Err(RepoBarError::AuthRequired { .. }) => {
+            // Fall back to gh CLI
+        }
+        Err(e) => return Err(e),
+    }
+
+    // Fall back to gh CLI
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        let output = Command::new("gh")
+            .args([
+                "api", "user/repos",
+                "--jq", &format!(
+                    "[.[:{}] | .[] | {{name: .name, full_name: .full_name, description: .description, html_url: .html_url, language: .language, stargazers_count: .stargazers_count, pushed_at: .pushed_at, private: .private}}]",
+                    limit
+                ),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(RepoBarError::AuthRequired {
+                message: format!("gh CLI error: {}", stderr),
+            });
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let repos: Vec<Repository> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse repos: {}", e),
+            })?;
+
+        return Ok(repos);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Err(RepoBarError::AuthRequired {
+        message: "Not authenticated".to_string(),
+    })
 }
 
 /// Get current user info
 #[tauri::command]
 pub async fn get_user(app: AppHandle) -> Result<User, RepoBarError> {
-    run_cli_json(&app, &["user", "--json"]).await
+    // Try bundled CLI first
+    match run_cli_json::<User>(&app, &["user", "--json"]).await {
+        Ok(user) => return Ok(user),
+        Err(RepoBarError::AuthRequired { .. }) => {
+            // Fall back to gh CLI
+        }
+        Err(e) => return Err(e),
+    }
+
+    // Fall back to gh CLI
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        let output = Command::new("gh")
+            .args(["api", "user"])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(RepoBarError::AuthRequired {
+                message: format!("gh CLI error: {}", stderr),
+            });
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let user: User = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse user: {}", e),
+            })?;
+
+        return Ok(user);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Err(RepoBarError::AuthRequired {
+        message: "Not authenticated".to_string(),
+    })
 }
 
 /// Check authentication status
 #[tauri::command]
 pub async fn check_auth(app: AppHandle) -> Result<AuthStatus, RepoBarError> {
-    // Try to get user info - if it succeeds, we're authenticated
+    // First try our bundled CLI
     match run_cli(&app, &["user", "--json"]).await {
         Ok(output) => {
             // Try to parse user info for username
             let user: Result<User, _> = serde_json::from_str(&output);
-            Ok(AuthStatus {
+            return Ok(AuthStatus {
                 authenticated: true,
                 username: user.ok().map(|u| u.login),
-                source: None, // Let the CLI determine the source
-            })
+                source: Some("repobar".to_string()),
+            });
         }
-        Err(RepoBarError::AuthRequired { .. }) => Ok(AuthStatus {
-            authenticated: false,
-            username: None,
-            source: None,
-        }),
-        Err(e) => Err(e),
+        Err(RepoBarError::AuthRequired { .. }) => {
+            // Not authenticated via our CLI, try gh CLI as fallback
+        }
+        Err(e) => return Err(e),
     }
+
+    // Try gh CLI as fallback (checks if user already has gh auth)
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        // Check gh auth status
+        if let Ok(output) = Command::new("gh")
+            .args(["auth", "status"])
+            .output()
+            .await
+        {
+            if output.status.success() {
+                // gh is authenticated, try to get username
+                if let Ok(user_output) = Command::new("gh")
+                    .args(["api", "user", "--jq", ".login"])
+                    .output()
+                    .await
+                {
+                    if user_output.status.success() {
+                        let username = String::from_utf8_lossy(&user_output.stdout)
+                            .trim()
+                            .to_string();
+                        return Ok(AuthStatus {
+                            authenticated: true,
+                            username: Some(username),
+                            source: Some("gh-cli".to_string()),
+                        });
+                    }
+                }
+
+                return Ok(AuthStatus {
+                    authenticated: true,
+                    username: None,
+                    source: Some("gh-cli".to_string()),
+                });
+            }
+        }
+    }
+
+    Ok(AuthStatus {
+        authenticated: false,
+        username: None,
+        source: None,
+    })
 }
 
 /// Quick health check
@@ -64,21 +196,17 @@ pub async fn health_check(app: AppHandle) -> Result<HealthStatus, RepoBarError> 
     })
 }
 
-/// Open setup wizard (opens terminal with repobar setup)
+/// Open setup wizard (opens terminal with gh auth login)
 #[tauri::command]
-pub async fn open_setup(app: AppHandle) -> Result<(), RepoBarError> {
-    let cli_path = resolve_cli_path(&app)?;
-
+pub async fn open_setup(_app: AppHandle) -> Result<(), RepoBarError> {
     #[cfg(target_os = "windows")]
     {
         use std::process::Command;
 
-        let cli_path_str = cli_path.to_str().ok_or_else(|| RepoBarError::SystemError {
-            message: "CLI path contains invalid UTF-8 characters".to_string(),
-        })?;
-
+        // Open a terminal with gh auth login command
+        // This uses GitHub CLI which handles OAuth flow nicely
         Command::new("cmd")
-            .args(["/c", "start", "cmd", "/k", cli_path_str, "setup"])
+            .args(["/c", "start", "cmd", "/k", "gh", "auth", "login"])
             .spawn()
             .map_err(|e| RepoBarError::SystemError {
                 message: format!("Failed to open terminal: {}", e),
