@@ -64,3 +64,26 @@ export interface RepoBarError {
   type: string;
   data?: Record<string, unknown>;
 }
+
+// CI Status types
+export type CIStatusType = 'passing' | 'failing' | 'pending' | 'cancelled' | 'unknown';
+
+export interface CIStatus {
+  repo_id: number;
+  status: CIStatusType;
+  workflow_name?: string;
+  html_url?: string;
+}
+
+// Contribution/commit activity types
+export interface WeeklyCommitActivity {
+  days: number[];  // Array of 7 days (Sun-Sat) with commit counts
+  total: number;
+  week: number;    // Unix timestamp of the start of the week
+}
+
+export interface ContributionData {
+  repo_id: number;
+  weeks: WeeklyCommitActivity[];
+  total_commits: number;
+}

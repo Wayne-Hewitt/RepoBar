@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{AuthStatus, HealthStatus, Repository, User};
+use crate::models::{AuthStatus, CIStatus, ContributionData, HealthStatus, Repository, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 /// Get list of repositories
 #[tauri::command]
@@ -280,4 +280,156 @@ pub fn open_url(url: String) -> Result<(), RepoBarError> {
     })?;
 
     Ok(())
+}
+
+/// Get CI status for a repository
+#[tauri::command]
+pub async fn get_ci_status(_app: AppHandle, owner: String, repo: String, repo_id: i64) -> Result<CIStatus, RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        // Get the latest workflow run for the default branch
+        let output = Command::new("gh")
+            .args([
+                "api",
+                &format!("repos/{}/{}/actions/runs?per_page=1&branch=main", owner, repo),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            // Try with 'master' branch as fallback
+            let output_master = Command::new("gh")
+                .args([
+                    "api",
+                    &format!("repos/{}/{}/actions/runs?per_page=1&branch=master", owner, repo),
+                ])
+                .output()
+                .await
+                .map_err(|e| RepoBarError::SystemError {
+                    message: format!("Failed to run gh CLI: {}", e),
+                })?;
+
+            if !output_master.status.success() {
+                return Ok(CIStatus {
+                    repo_id,
+                    status: "unknown".to_string(),
+                    workflow_name: None,
+                    html_url: None,
+                });
+            }
+
+            let stdout = String::from_utf8_lossy(&output_master.stdout);
+            return parse_workflow_runs(&stdout, repo_id);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return parse_workflow_runs(&stdout, repo_id);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(CIStatus {
+        repo_id,
+        status: "unknown".to_string(),
+        workflow_name: None,
+        html_url: None,
+    })
+}
+
+/// Parse workflow runs response into CI status
+fn parse_workflow_runs(json_str: &str, repo_id: i64) -> Result<CIStatus, RepoBarError> {
+    let response: WorkflowRunsResponse = serde_json::from_str(json_str)
+        .map_err(|e| RepoBarError::ParseError {
+            message: format!("Failed to parse workflow runs: {}", e),
+        })?;
+
+    if response.workflow_runs.is_empty() {
+        return Ok(CIStatus {
+            repo_id,
+            status: "unknown".to_string(),
+            workflow_name: None,
+            html_url: None,
+        });
+    }
+
+    let run = &response.workflow_runs[0];
+    let status = match (run.status.as_deref(), run.conclusion.as_deref()) {
+        (Some("completed"), Some("success")) => "passing",
+        (Some("completed"), Some("failure")) => "failing",
+        (Some("completed"), Some("cancelled")) => "cancelled",
+        (Some("in_progress"), _) | (Some("queued"), _) => "pending",
+        _ => "unknown",
+    };
+
+    Ok(CIStatus {
+        repo_id,
+        status: status.to_string(),
+        workflow_name: run.name.clone(),
+        html_url: Some(run.html_url.clone()),
+    })
+}
+
+/// Get contribution data (commit activity) for a repository
+#[tauri::command]
+pub async fn get_contributions(_app: AppHandle, owner: String, repo: String, repo_id: i64) -> Result<ContributionData, RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        // Get commit activity for the last year (52 weeks)
+        let output = Command::new("gh")
+            .args([
+                "api",
+                &format!("repos/{}/{}/stats/commit_activity", owner, repo),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            // Return empty data if API fails (repo might not have enough history)
+            return Ok(ContributionData {
+                repo_id,
+                weeks: vec![],
+                total_commits: 0,
+            });
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+
+        // Handle empty response or "202 Accepted" (GitHub computing stats)
+        if stdout.trim().is_empty() || stdout.trim() == "null" {
+            return Ok(ContributionData {
+                repo_id,
+                weeks: vec![],
+                total_commits: 0,
+            });
+        }
+
+        let weeks: Vec<WeeklyCommitActivity> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse commit activity: {}", e),
+            })?;
+
+        let total_commits: i64 = weeks.iter().map(|w| w.total).sum();
+
+        return Ok(ContributionData {
+            repo_id,
+            weeks,
+            total_commits,
+        });
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(ContributionData {
+        repo_id,
+        weeks: vec![],
+        total_commits: 0,
+    })
 }

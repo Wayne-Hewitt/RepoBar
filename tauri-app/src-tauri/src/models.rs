@@ -68,3 +68,46 @@ pub struct HealthStatus {
     pub authenticated: bool,
     pub username: Option<String>,
 }
+
+/// GitHub Actions workflow run (simplified)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkflowRun {
+    pub id: i64,
+    pub name: Option<String>,
+    pub status: Option<String>,       // "queued", "in_progress", "completed"
+    pub conclusion: Option<String>,   // "success", "failure", "cancelled", "skipped", etc.
+    pub html_url: String,
+    pub created_at: Option<String>,
+}
+
+/// Response from GitHub Actions runs endpoint
+#[derive(Debug, Clone, Deserialize)]
+pub struct WorkflowRunsResponse {
+    pub total_count: i64,
+    pub workflow_runs: Vec<WorkflowRun>,
+}
+
+/// CI status for a repository
+#[derive(Debug, Clone, Serialize)]
+pub struct CIStatus {
+    pub repo_id: i64,
+    pub status: String,  // "passing", "failing", "pending", "unknown"
+    pub workflow_name: Option<String>,
+    pub html_url: Option<String>,
+}
+
+/// Commit activity for a week
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WeeklyCommitActivity {
+    pub days: Vec<i64>,  // Array of 7 days (Sun-Sat) with commit counts
+    pub total: i64,
+    pub week: i64,       // Unix timestamp of the start of the week
+}
+
+/// Contribution data for a repository
+#[derive(Debug, Clone, Serialize)]
+pub struct ContributionData {
+    pub repo_id: i64,
+    pub weeks: Vec<WeeklyCommitActivity>,
+    pub total_commits: i64,
+}

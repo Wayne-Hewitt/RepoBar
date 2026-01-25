@@ -8,6 +8,8 @@
   import Footer from '$lib/components/Footer.svelte';
   import Welcome from '$lib/components/Welcome.svelte';
   import Settings from '$lib/components/Settings.svelte';
+  import ContributionGraph from '$lib/components/ContributionGraph.svelte';
+  import type { WeeklyCommitActivity } from '$lib/types';
 
   let showSettings = $state(false);
   let isInitializing = $state(true);
@@ -15,6 +17,36 @@
 
   let unlistenRefresh: UnlistenFn | null = null;
   let unlistenSettings: UnlistenFn | null = null;
+
+  // Aggregate contribution data from all repos
+  let aggregatedContributions = $derived.by(() => {
+    const contributions = Object.values($repoStore.contributions);
+    if (contributions.length === 0) {
+      return { weeks: [] as WeeklyCommitActivity[], totalCommits: 0 };
+    }
+
+    // Merge weekly data from all repos
+    const weekMap = new Map<number, WeeklyCommitActivity>();
+
+    for (const contrib of contributions) {
+      for (const week of contrib.weeks) {
+        const existing = weekMap.get(week.week);
+        if (existing) {
+          // Add days together
+          existing.days = existing.days.map((d, i) => d + week.days[i]);
+          existing.total += week.total;
+        } else {
+          weekMap.set(week.week, { ...week, days: [...week.days] });
+        }
+      }
+    }
+
+    // Sort by week timestamp and get the result
+    const weeks = Array.from(weekMap.values()).sort((a, b) => a.week - b.week);
+    const totalCommits = contributions.reduce((sum, c) => sum + c.total_commits, 0);
+
+    return { weeks, totalCommits };
+  });
 
   // Check auth and load data on mount
   onMount(async () => {
@@ -159,6 +191,14 @@
     <!-- Main App -->
     <div class="main-content fade-in">
       <Header />
+      {#if aggregatedContributions.weeks.length > 0}
+        <div class="contribution-section">
+          <ContributionGraph
+            weeks={aggregatedContributions.weeks}
+            totalCommits={aggregatedContributions.totalCommits}
+          />
+        </div>
+      {/if}
       <RepoList {selectedIndex} />
       <Footer onSettingsClick={handleSettingsClick} />
     </div>
@@ -174,6 +214,11 @@
 <style>
   .main-content {
     display: contents;
+  }
+
+  .contribution-section {
+    padding: 0 var(--space-md);
+    flex-shrink: 0;
   }
 
   .initializing {

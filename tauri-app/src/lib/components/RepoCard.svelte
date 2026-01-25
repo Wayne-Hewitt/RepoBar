@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { Repository } from '$lib/types';
+  import type { Repository, CIStatusType } from '$lib/types';
   import StatusBadge from './StatusBadge.svelte';
   import { openUrl } from '$lib/api';
+  import { repoStore } from '$lib/stores/repos';
 
   interface Props {
     repo: Repository;
@@ -10,6 +11,9 @@
   }
 
   let { repo, isSelected = false, dataIndex = -1 }: Props = $props();
+
+  // Get CI status from store (reactive)
+  let ciStatus = $derived($repoStore.ciStatuses[repo.id]?.status as CIStatusType || 'unknown');
 
   // Format relative time
   function formatRelativeTime(dateString: string | undefined): string {
@@ -45,12 +49,6 @@
     }
   }
 
-  // Determine CI status (placeholder - will be enhanced when CI data is available)
-  function getCIStatus(): 'passing' | 'failing' | 'pending' | 'unknown' {
-    // For now, return unknown. This will be enhanced when we add CI status API
-    return 'unknown';
-  }
-
   // Get language color class
   function getLangClass(language: string | undefined): string {
     if (!language) return '';
@@ -67,7 +65,7 @@
 >
   <div class="repo-header">
     <span class="repo-name truncate">{repo.full_name}</span>
-    <StatusBadge status={getCIStatus()} />
+    <StatusBadge status={ciStatus} />
   </div>
 
   <div class="repo-meta">

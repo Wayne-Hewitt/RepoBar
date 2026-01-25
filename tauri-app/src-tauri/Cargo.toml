@@ -1,6 +1,6 @@
 [package]
 name = "repobar"
-version = "1.1.8"
+version = "1.2.0"
 description = "GitHub repository manager for Windows system tray"
 authors = ["RepoBar"]
 edition = "2021"

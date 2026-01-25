@@ -1,6 +1,6 @@
 import { writable, derived } from 'svelte/store';
-import type { Repository, User, RepoBarError } from '../types';
-import { getRepos, getUser, checkAuth, setTrayState } from '../api';
+import type { Repository, User, RepoBarError, CIStatus, ContributionData } from '../types';
+import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions } from '../api';
 
 // Store state interface
 interface RepoStoreState {
@@ -10,6 +10,8 @@ interface RepoStoreState {
   error: RepoBarError | null;
   lastUpdated: Date | null;
   authenticated: boolean;
+  ciStatuses: Record<number, CIStatus>;  // Map of repo_id -> CI status
+  contributions: Record<number, ContributionData>;  // Map of repo_id -> contribution data
 }
 
 // Initial state
@@ -20,6 +22,8 @@ const initialState: RepoStoreState = {
   error: null,
   lastUpdated: null,
   authenticated: false,
+  ciStatuses: {},
+  contributions: {},
 };
 
 // Create the store
@@ -69,6 +73,10 @@ function createRepoStore() {
         }));
 
         await setTrayState('default');
+
+        // Fetch CI statuses and contributions in the background (don't block UI)
+        fetchCIStatuses(repos);
+        fetchContributions(repos);
       } catch (err) {
         const error = err as RepoBarError;
 
@@ -101,7 +109,66 @@ function createRepoStore() {
     setAuthenticated(authenticated: boolean): void {
       update(state => ({ ...state, authenticated }));
     },
+
+    /**
+     * Update CI status for a repository
+     */
+    setCIStatus(repoId: number, status: CIStatus): void {
+      update(state => ({
+        ...state,
+        ciStatuses: { ...state.ciStatuses, [repoId]: status },
+      }));
+    },
+
+    /**
+     * Update contribution data for a repository
+     */
+    setContributions(repoId: number, data: ContributionData): void {
+      update(state => ({
+        ...state,
+        contributions: { ...state.contributions, [repoId]: data },
+      }));
+    },
   };
+}
+
+// Helper function to fetch CI statuses for all repos
+async function fetchCIStatuses(repos: Repository[]): Promise<void> {
+  // Limit concurrent requests to avoid rate limiting
+  const batchSize = 5;
+
+  for (let i = 0; i < repos.length; i += batchSize) {
+    const batch = repos.slice(i, i + batchSize);
+
+    await Promise.all(
+      batch.map(async (repo) => {
+        try {
+          const [owner, name] = repo.full_name.split('/');
+          const status = await getCIStatus(owner, name, repo.id);
+          repoStore.setCIStatus(repo.id, status);
+        } catch (err) {
+          // Silently ignore CI status fetch errors
+          console.debug(`Failed to fetch CI status for ${repo.full_name}:`, err);
+        }
+      })
+    );
+  }
+}
+
+// Helper function to fetch contribution data for top repos
+async function fetchContributions(repos: Repository[]): Promise<void> {
+  // Only fetch for top 3 most recently pushed repos to avoid too many requests
+  const topRepos = repos.slice(0, 3);
+
+  for (const repo of topRepos) {
+    try {
+      const [owner, name] = repo.full_name.split('/');
+      const data = await getContributions(owner, name, repo.id);
+      repoStore.setContributions(repo.id, data);
+    } catch (err) {
+      console.debug(`Failed to fetch contributions for ${repo.full_name}:`, err);
+    }
+  }
 }
 
 // Export singleton store
