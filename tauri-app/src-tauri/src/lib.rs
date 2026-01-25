@@ -1,14 +1,15 @@
+mod cli;
+mod commands;
+mod error;
+mod models;
+
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager,
 };
 
-// Placeholder command - will be replaced in Phase 2
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
+use commands::{check_auth, get_repos, get_user, health_check, logout, open_setup, open_url};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -30,19 +31,18 @@ pub fn run() {
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
                 .show_menu_on_left_click(false)
+                .tooltip("RepoBar - GitHub Repository Manager")
                 .on_menu_event(|app, event| {
                     match event.id.as_ref() {
                         "quit" => {
                             app.exit(0);
                         }
                         "refresh" => {
-                            // Will emit event to frontend in Phase 2
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.emit("refresh", ());
                             }
                         }
                         "settings" => {
-                            // Will emit event to frontend in Phase 2
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.emit("open-settings", ());
                             }
@@ -72,7 +72,15 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![greet])
+        .invoke_handler(tauri::generate_handler![
+            get_repos,
+            get_user,
+            check_auth,
+            health_check,
+            open_setup,
+            logout,
+            open_url
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
