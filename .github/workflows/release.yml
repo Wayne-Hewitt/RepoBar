@@ -9,9 +9,9 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
+  build-cli:
     runs-on: windows-latest
-    name: Build Windows Release
+    name: Build Swift CLI
 
     steps:
     - uses: actions/checkout@v4
@@ -28,17 +28,15 @@ jobs:
     - name: Build Release
       run: swift build -c release
 
-    - name: Create Archive
+    - name: Prepare CLI Artifacts
       run: |
-        mkdir release
+        mkdir cli-release
 
         # Copy the executable
-        Copy-Item .build/x86_64-unknown-windows-msvc/release/repobar.exe release/
+        Copy-Item .build/x86_64-unknown-windows-msvc/release/repobar.exe cli-release/
 
-        # Find Swift installation root (e.g., C:\Users\runneradmin\AppData\Local\Programs\Swift)
+        # Find Swift installation root
         $swiftBin = (Get-Command swift).Source | Split-Path
-        # swiftBin is like: C:\...\Swift\Toolchains\6.1.0+Asserts\usr\bin
-        # We need: C:\...\Swift\Runtimes\6.1.0\usr\bin
         $swiftRoot = Split-Path (Split-Path (Split-Path (Split-Path $swiftBin)))
         Write-Host "Swift root: $swiftRoot"
 
@@ -49,7 +47,6 @@ jobs:
           $runtimeBin = Join-Path $runtimeVersion.FullName "usr\bin"
           Write-Host "Runtime bin: $runtimeBin"
         } else {
-          # Fallback to toolchain bin
           $runtimeBin = $swiftBin
           Write-Host "Using toolchain bin as fallback: $runtimeBin"
         }
@@ -78,13 +75,12 @@ jobs:
         foreach ($dll in $dlls) {
           $src = Join-Path $runtimeBin $dll
           if (Test-Path $src) {
-            Copy-Item $src release/
+            Copy-Item $src cli-release/
             Write-Host "  Copied: $dll"
           } else {
-            # Try toolchain bin as fallback
             $src = Join-Path $swiftBin $dll
             if (Test-Path $src) {
-              Copy-Item $src release/
+              Copy-Item $src cli-release/
               Write-Host "  Copied from toolchain: $dll"
             } else {
               Write-Host "  Warning: $dll not found"
@@ -92,59 +88,189 @@ jobs:
           }
         }
 
-        # Copy VC runtime (usually already on most Windows systems, but include for completeness)
+        # Copy VC runtime
         $vcDlls = @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")
         foreach ($dll in $vcDlls) {
           $src = Join-Path $runtimeBin $dll
           if (Test-Path $src) {
-            Copy-Item $src release/
+            Copy-Item $src cli-release/
             Write-Host "  Copied: $dll"
           } else {
             $src = Join-Path $swiftBin $dll
             if (Test-Path $src) {
-              Copy-Item $src release/
+              Copy-Item $src cli-release/
               Write-Host "  Copied from toolchain: $dll"
             }
           }
         }
 
-        Write-Host "`nRelease directory contents:"
-        Get-ChildItem release/
+        Write-Host "`nCLI release directory contents:"
+        Get-ChildItem cli-release/
 
-        Compress-Archive -Path release/* -DestinationPath repobar-windows-x64.zip
-
-    - name: Generate Checksum
-      run: |
-        $hash = Get-FileHash repobar-windows-x64.zip -Algorithm SHA256
-        "$($hash.Hash.ToLower())  repobar-windows-x64.zip" | Out-File -Encoding ASCII repobar-windows-x64.zip.sha256
-
-    - name: Upload Artifact
+    - name: Upload CLI Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: repobar-windows-x64
-        path: |
-          repobar-windows-x64.zip
-          repobar-windows-x64.zip.sha256
+        name: repobar-cli
+        path: cli-release/*
 
-  create-release:
-    needs: [build-windows]
-    runs-on: ubuntu-latest
-    name: Create GitHub Release
+  build-tauri:
+    needs: [build-cli]
+    runs-on: windows-latest
+    name: Build Tauri App
 
     steps:
     - uses: actions/checkout@v4
 
-    - name: Download Windows Artifact
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Download CLI Artifact
       uses: actions/download-artifact@v4
       with:
-        name: repobar-windows-x64
+        name: repobar-cli
+        path: tauri-app/src-tauri/resources
 
-    - name: Create Release
+    - name: Verify CLI Files
+      run: |
+        Write-Host "CLI files in resources:"
+        Get-ChildItem tauri-app/src-tauri/resources/
+
+    - name: Install Frontend Dependencies
+      working-directory: tauri-app
+      run: npm install
+
+    - name: Build Tauri App
+      uses: tauri-apps/tauri-action@v0
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        projectPath: tauri-app
+        tagName: ${{ github.ref_name }}
+        releaseName: 'RepoBar ${{ github.ref_name }}'
+        releaseBody: 'See the release notes for details.'
+        releaseDraft: false
+        prerelease: false
+
+  build-cli-standalone:
+    runs-on: windows-latest
+    name: Build Standalone CLI ZIP
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install Swift
+      uses: compnerd/gha-setup-swift@main
+      with:
+        branch: swift-6.1-release
+        tag: 6.1-RELEASE
+
+    - name: Build Release
+      run: swift build -c release
+
+    - name: Create Archive
+      run: |
+        mkdir release
+
+        # Copy the executable
+        Copy-Item .build/x86_64-unknown-windows-msvc/release/repobar.exe release/
+
+        # Find Swift installation root
+        $swiftBin = (Get-Command swift).Source | Split-Path
+        $swiftRoot = Split-Path (Split-Path (Split-Path (Split-Path $swiftBin)))
+
+        # Find runtime directory
+        $runtimesDir = Join-Path $swiftRoot "Runtimes"
+        if (Test-Path $runtimesDir) {
+          $runtimeVersion = Get-ChildItem $runtimesDir -Directory | Select-Object -First 1
+          $runtimeBin = Join-Path $runtimeVersion.FullName "usr\bin"
+        } else {
+          $runtimeBin = $swiftBin
+        }
+
+        # Copy required Swift runtime DLLs
+        $dlls = @(
+          "swiftCore.dll",
+          "swiftCRT.dll",
+          "swiftWinSDK.dll",
+          "swift_Concurrency.dll",
+          "swift_StringProcessing.dll",
+          "swift_RegexParser.dll",
+          "swiftDispatch.dll",
+          "dispatch.dll",
+          "BlocksRuntime.dll",
+          "Foundation.dll",
+          "FoundationEssentials.dll",
+          "FoundationInternationalization.dll",
+          "FoundationNetworking.dll",
+          "_FoundationICU.dll",
+          "swiftSynchronization.dll",
+          "swiftObservation.dll"
+        )
+
+        foreach ($dll in $dlls) {
+          $src = Join-Path $runtimeBin $dll
+          if (Test-Path $src) {
+            Copy-Item $src release/
+          } else {
+            $src = Join-Path $swiftBin $dll
+            if (Test-Path $src) {
+              Copy-Item $src release/
+            }
+          }
+        }
+
+        # Copy VC runtime
+        $vcDlls = @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")
+        foreach ($dll in $vcDlls) {
+          $src = Join-Path $runtimeBin $dll
+          if (Test-Path $src) {
+            Copy-Item $src release/
+          } else {
+            $src = Join-Path $swiftBin $dll
+            if (Test-Path $src) {
+              Copy-Item $src release/
+            }
+          }
+        }
+
+        Compress-Archive -Path release/* -DestinationPath repobar-cli-windows-x64.zip
+
+    - name: Generate Checksum
+      run: |
+        $hash = Get-FileHash repobar-cli-windows-x64.zip -Algorithm SHA256
+        "$($hash.Hash.ToLower())  repobar-cli-windows-x64.zip" | Out-File -Encoding ASCII repobar-cli-windows-x64.zip.sha256
+
+    - name: Upload CLI ZIP Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: repobar-cli-zip
+        path: |
+          repobar-cli-windows-x64.zip
+          repobar-cli-windows-x64.zip.sha256
+
+  create-release:
+    needs: [build-tauri, build-cli-standalone]
+    runs-on: ubuntu-latest
+    name: Update GitHub Release with CLI ZIP
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download CLI ZIP Artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: repobar-cli-zip
+
+    - name: Upload CLI ZIP to Release
       uses: softprops/action-gh-release@v1
       with:
         files: |
-          repobar-windows-x64.zip
-          repobar-windows-x64.zip.sha256
-        generate_release_notes: true
+          repobar-cli-windows-x64.zip
+          repobar-cli-windows-x64.zip.sha256
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

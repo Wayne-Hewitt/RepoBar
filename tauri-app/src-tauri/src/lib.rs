@@ -7,11 +7,87 @@ mod tray;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, Manager,
+    Emitter, Manager, WindowEvent, PhysicalPosition, PhysicalSize,
 };
 
 use commands::{check_auth, get_repos, get_user, health_check, logout, open_setup, open_url};
 use tray::{get_tray_state, set_tray_state, TrayManager};
+
+/// Get the primary monitor's work area and taskbar position
+fn get_workarea_info(app: &tauri::AppHandle) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>, String)> {
+    if let Some(monitor) = app.primary_monitor().ok().flatten() {
+        let screen_size = monitor.size();
+        let screen_pos = monitor.position();
+
+        // Try to detect taskbar position based on work area vs screen size
+        // On Windows, we can infer taskbar position from the difference
+        // For now, assume bottom taskbar (most common)
+        let taskbar_position = "bottom".to_string();
+
+        Some((
+            PhysicalPosition::new(screen_pos.x, screen_pos.y),
+            PhysicalSize::new(screen_size.width, screen_size.height),
+            taskbar_position,
+        ))
+    } else {
+        None
+    }
+}
+
+/// Position the window near the system tray (bottom-right for Windows)
+fn position_window_near_tray(window: &tauri::WebviewWindow) {
+    let app = window.app_handle();
+
+    // Get window size
+    let window_size = window.outer_size().unwrap_or(PhysicalSize::new(320, 500));
+
+    if let Some((screen_pos, screen_size, taskbar_pos)) = get_workarea_info(&app) {
+        let margin = 12; // Margin from screen edge
+
+        let (x, y) = match taskbar_pos.as_str() {
+            "bottom" => {
+                // Position in bottom-right, above taskbar (assume ~48px taskbar)
+                let taskbar_height = 48;
+                let x = screen_pos.x + (screen_size.width as i32) - (window_size.width as i32) - margin;
+                let y = screen_pos.y + (screen_size.height as i32) - (window_size.height as i32) - taskbar_height - margin;
+                (x, y)
+            }
+            "top" => {
+                // Position in top-right, below taskbar
+                let taskbar_height = 48;
+                let x = screen_pos.x + (screen_size.width as i32) - (window_size.width as i32) - margin;
+                let y = screen_pos.y + taskbar_height + margin;
+                (x, y)
+            }
+            "left" => {
+                // Position in bottom-left, to the right of taskbar
+                let taskbar_width = 48;
+                let x = screen_pos.x + taskbar_width + margin;
+                let y = screen_pos.y + (screen_size.height as i32) - (window_size.height as i32) - margin;
+                (x, y)
+            }
+            "right" => {
+                // Position in bottom-right, to the left of taskbar
+                let taskbar_width = 48;
+                let x = screen_pos.x + (screen_size.width as i32) - (window_size.width as i32) - taskbar_width - margin;
+                let y = screen_pos.y + (screen_size.height as i32) - (window_size.height as i32) - margin;
+                (x, y)
+            }
+            _ => {
+                // Default to bottom-right
+                let x = screen_pos.x + (screen_size.width as i32) - (window_size.width as i32) - margin;
+                let y = screen_pos.y + (screen_size.height as i32) - (window_size.height as i32) - 60;
+                (x, y)
+            }
+        };
+
+        // Ensure position is within screen bounds
+        let x = x.max(screen_pos.x + margin);
+        let y = y.max(screen_pos.y + margin);
+
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -47,6 +123,8 @@ pub fn run() {
                         }
                         "settings" => {
                             if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.set_focus();
                                 let _ = window.emit("open-settings", ());
                             }
                         }
@@ -65,6 +143,8 @@ pub fn run() {
                             if window.is_visible().unwrap_or(false) {
                                 let _ = window.hide();
                             } else {
+                                // Position window near tray before showing
+                                position_window_near_tray(&window);
                                 let _ = window.show();
                                 let _ = window.set_focus();
                             }
@@ -72,6 +152,17 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
+
+            // Set up window event handler for blur (click-outside-to-dismiss)
+            if let Some(window) = app.get_webview_window("main") {
+                let window_clone = window.clone();
+                window.on_window_event(move |event| {
+                    if let WindowEvent::Focused(false) = event {
+                        // Hide window when it loses focus (click outside)
+                        let _ = window_clone.hide();
+                    }
+                });
+            }
 
             Ok(())
         })

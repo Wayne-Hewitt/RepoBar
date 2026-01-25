@@ -66,6 +66,7 @@ pub struct AuthStatus {
 
 /// Health check status
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HealthStatus {
     pub cli_available: bool,
     pub authenticated: bool,

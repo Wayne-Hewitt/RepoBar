@@ -1,0 +1,172 @@
+<script lang="ts">
+  import type { Repository } from '$lib/types';
+  import StatusBadge from './StatusBadge.svelte';
+  import { openUrl } from '$lib/api';
+
+  interface Props {
+    repo: Repository;
+    isSelected?: boolean;
+    dataIndex?: number;
+  }
+
+  let { repo, isSelected = false, dataIndex = -1 }: Props = $props();
+
+  // Format relative time
+  function formatRelativeTime(dateString: string | undefined): string {
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffSecs = Math.floor(diffMs / 1000);
+    const diffMins = Math.floor(diffSecs / 60);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffDays > 30) {
+      const diffMonths = Math.floor(diffDays / 30);
+      return `${diffMonths}mo ago`;
+    } else if (diffDays > 0) {
+      return `${diffDays}d ago`;
+    } else if (diffHours > 0) {
+      return `${diffHours}h ago`;
+    } else if (diffMins > 0) {
+      return `${diffMins}m ago`;
+    } else {
+      return 'just now';
+    }
+  }
+
+  async function handleClick() {
+    try {
+      await openUrl(repo.htmlUrl);
+    } catch (err) {
+      console.error('Failed to open URL:', err);
+    }
+  }
+
+  // Determine CI status (placeholder - will be enhanced when CI data is available)
+  function getCIStatus(): 'passing' | 'failing' | 'pending' | 'unknown' {
+    // For now, return unknown. This will be enhanced when we add CI status API
+    return 'unknown';
+  }
+
+  // Get language color class
+  function getLangClass(language: string | undefined): string {
+    if (!language) return '';
+    return `lang-${language.toLowerCase().replace(/[^a-z]/g, '')}`;
+  }
+</script>
+
+<button
+  class="repo-card card"
+  class:selected={isSelected}
+  onclick={handleClick}
+  data-repo-index={dataIndex}
+  title="Open {repo.fullName} on GitHub"
+>
+  <div class="repo-header">
+    <span class="repo-name truncate">{repo.fullName}</span>
+    <StatusBadge status={getCIStatus()} />
+  </div>
+
+  <div class="repo-meta">
+    {#if repo.language}
+      <span class="lang">
+        <span class="lang-dot {getLangClass(repo.language)}"></span>
+        {repo.language}
+      </span>
+    {/if}
+
+    {#if repo.stargazersCount && repo.stargazersCount > 0}
+      <span class="stars" title="{repo.stargazersCount} stars">
+        <svg class="star-icon" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/>
+        </svg>
+        {repo.stargazersCount}
+      </span>
+    {/if}
+
+    {#if repo.pushedAt}
+      <span class="pushed" title="Last pushed">
+        {formatRelativeTime(repo.pushedAt)}
+      </span>
+    {/if}
+  </div>
+</button>
+
+<style>
+  .repo-card {
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    transition: background-color 0.1s ease, border-color 0.1s ease;
+  }
+
+  .repo-card.selected {
+    background-color: var(--bg-hover);
+    border-color: var(--accent);
+    outline: none;
+  }
+
+  .repo-card:focus {
+    outline: none;
+  }
+
+  .repo-card:focus-visible {
+    border-color: var(--accent);
+  }
+
+  .repo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .repo-name {
+    font-weight: 500;
+    color: var(--accent);
+    flex: 1;
+    min-width: 0;
+  }
+
+  .repo-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .lang {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+
+  .stars {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .star-icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  .pushed {
+    margin-left: auto;
+  }
+
+  /* Respect reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .repo-card {
+      transition: none;
+    }
+  }
+</style>
