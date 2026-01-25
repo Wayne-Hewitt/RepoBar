@@ -1,5 +1,6 @@
 <script lang="ts">
   import { repoStore } from '$lib/stores/repos';
+  import { exit } from '@tauri-apps/plugin-process';
 
   interface Props {
     onSettingsClick?: () => void;
@@ -7,22 +8,32 @@
 
   let { onSettingsClick }: Props = $props();
 
-  function handleSettings() {
+  let showAbout = $state(false);
+
+  function handlePreferences() {
     onSettingsClick?.();
+  }
+
+  function handleAbout() {
+    showAbout = true;
+  }
+
+  function closeAbout() {
+    showAbout = false;
+  }
+
+  async function handleQuit() {
+    try {
+      await exit(0);
+    } catch (err) {
+      console.error('Failed to quit:', err);
+      // Fallback: close the window
+      window.close();
+    }
   }
 </script>
 
 <footer class="footer">
-  <button
-    class="settings-btn"
-    onclick={handleSettings}
-    title="Settings"
-  >
-    <svg class="settings-icon" viewBox="0 0 16 16" fill="currentColor">
-      <path d="M8 0a8.28 8.28 0 0 1 1.669.171l.21.047.266.066.063.017a.5.5 0 0 1 .346.489l-.048.63a1.5 1.5 0 0 0 .93 1.487l.597.232a1.5 1.5 0 0 0 1.68-.419l.405-.491a.5.5 0 0 1 .578-.126l.047.021.215.105.213.111.211.118.105.062.2.122.099.063.193.127.095.066.185.133.092.068.18.138.088.07.172.142.085.073.164.145.082.075.157.15.079.077.149.152.076.08.142.155.073.083.134.159.07.085.127.16.067.087.12.162.064.09.112.165.062.092.105.165.059.094.098.166.056.096.091.165.054.098.034.063.05.093.043.082.056.109a.5.5 0 0 1-.146.575l-.492.404a1.5 1.5 0 0 0-.418 1.68l.232.597a1.5 1.5 0 0 0 1.487.93l.63-.049a.5.5 0 0 1 .49.347l.017.063.065.266.047.21.039.21.038.263.027.216.022.217.016.21.01.171.007.217A8.28 8.28 0 0 1 16 8a8.28 8.28 0 0 1-.17 1.669l-.047.21-.066.266-.017.063a.5.5 0 0 1-.489.346l-.63-.048a1.5 1.5 0 0 0-1.487.93l-.232.597a1.5 1.5 0 0 0 .419 1.68l.491.405a.5.5 0 0 1 .126.578l-.021.047-.105.215-.111.213-.118.211-.062.105-.122.2-.063.099-.127.193-.066.095-.133.185-.068.092-.138.18-.07.088-.142.172-.073.085-.145.164-.075.082-.15.157-.077.079-.152.149-.08.076-.155.142-.083.073-.159.134-.085.07-.16.127-.087.067-.162.12-.09.064-.165.112-.092.062-.165.105-.094.059-.166.098-.096.056-.165.091-.098.054-.063.034-.093.05-.082.043-.109.056a.5.5 0 0 1-.575-.146l-.404-.492a1.5 1.5 0 0 0-1.68-.418l-.597.232a1.5 1.5 0 0 0-.93 1.487l.049.63a.5.5 0 0 1-.347.49l-.063.017-.266.065-.21.047-.21.039-.263.038-.216.027-.217.022-.21.016-.171.01-.217.007A8.28 8.28 0 0 1 8 16a8.28 8.28 0 0 1-1.669-.17l-.21-.047-.266-.066-.063-.017a.5.5 0 0 1-.346-.489l.048-.63a1.5 1.5 0 0 0-.93-1.487l-.597-.232a1.5 1.5 0 0 0-1.68.419l-.405.491a.5.5 0 0 1-.578.126l-.047-.021a8.21 8.21 0 0 1-.873-.482l-.199-.123-.095-.064-.185-.133-.092-.067-.18-.139-.088-.071-.172-.143-.085-.073-.164-.145-.082-.075-.157-.15-.079-.077-.149-.152-.076-.08-.142-.155-.073-.083-.134-.159-.07-.085-.127-.16-.067-.087-.12-.162-.064-.09-.112-.165-.062-.092-.105-.165-.059-.094-.098-.166-.056-.096-.091-.165-.054-.098-.034-.063-.05-.093-.043-.082-.056-.109a.5.5 0 0 1 .146-.575l.492-.404a1.5 1.5 0 0 0 .418-1.68l-.232-.597a1.5 1.5 0 0 0-1.487-.93l-.63.049a.5.5 0 0 1-.49-.347l-.017-.063-.065-.266-.047-.21-.039-.21-.038-.263-.027-.216-.022-.217-.016-.21-.01-.171L0 8.217A8.28 8.28 0 0 1 0 8a8.28 8.28 0 0 1 .17-1.669l.047-.21.066-.266.017-.063a.5.5 0 0 1 .489-.346l.63.048a1.5 1.5 0 0 0 1.487-.93l.232-.597a1.5 1.5 0 0 0-.419-1.68l-.491-.405a.5.5 0 0 1-.126-.578l.021-.047.105-.215.111-.213.118-.211.062-.105.122-.2.063-.099.127-.193.066-.095.133-.185.068-.092.138-.18.07-.088.142-.172.073-.085.145-.164.075-.082.15-.157.077-.079.152-.149.08-.076.155-.142.083-.073.159-.134.085-.07.16-.127.087-.067.162-.12.09-.064.165-.112.092-.062.165-.105.094-.059.166-.098.096-.056.165-.091.098-.054.063-.034.093-.05.082-.043.109-.056a.5.5 0 0 1 .575.146l.404.492a1.5 1.5 0 0 0 1.68.418l.597-.232a1.5 1.5 0 0 0 .93-1.487l-.049-.63a.5.5 0 0 1 .347-.49l.063-.017.266-.065.21-.047.21-.039.263-.038.216-.027.217-.022.21-.016.171-.01L7.783 0A8.28 8.28 0 0 1 8 0zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>
-    </svg>
-  </button>
-
   {#if $repoStore.error}
     <div class="error-banner">
       <svg class="warning-icon" viewBox="0 0 16 16" fill="currentColor">
@@ -31,37 +42,46 @@
       <span class="error-text">Sync error</span>
     </div>
   {/if}
+
+  <div class="menu-items">
+    <button class="menu-item" onclick={handlePreferences}>
+      <span>Preferences...</span>
+    </button>
+    <button class="menu-item" onclick={handleAbout}>
+      <span>About RepoBar</span>
+    </button>
+    <button class="menu-item" onclick={handleQuit}>
+      <span>Quit RepoBar</span>
+    </button>
+  </div>
 </footer>
+
+<!-- About Modal -->
+{#if showAbout}
+  <div class="about-overlay" onclick={closeAbout} onkeydown={(e) => e.key === 'Escape' && closeAbout()} role="button" tabindex="0">
+    <div class="about-modal" onclick={(e) => e.stopPropagation()} role="dialog">
+      <div class="about-icon">
+        <svg viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.5 2.5 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/>
+        </svg>
+      </div>
+      <h2 class="about-title">RepoBar</h2>
+      <p class="about-version">Version 1.6.0</p>
+      <p class="about-desc">GitHub repository manager for your system tray</p>
+      <p class="about-credit">Windows port of RepoBar by steipete</p>
+      <button class="about-close" onclick={closeAbout}>Close</button>
+    </div>
+  </div>
+{/if}
 
 <style>
   .footer {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
+    flex-direction: column;
+    gap: 4px;
     padding: var(--space-sm) var(--space-md);
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     flex-shrink: 0;
-  }
-
-  .settings-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
-  }
-
-  .settings-btn:hover {
-    color: var(--text-primary);
-    background-color: var(--bg-hover);
-  }
-
-  .settings-icon {
-    width: 14px;
-    height: 14px;
   }
 
   .error-banner {
@@ -72,6 +92,7 @@
     background-color: rgba(239, 68, 68, 0.15);
     border-radius: var(--radius-sm);
     font-size: 11px;
+    margin-bottom: 4px;
   }
 
   .warning-icon {
@@ -82,5 +103,120 @@
 
   .error-text {
     color: var(--status-error);
+  }
+
+  .menu-items {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 12px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .menu-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  /* About Modal */
+  .about-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    backdrop-filter: blur(4px);
+  }
+
+  .about-modal {
+    background: var(--bg-primary);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    min-width: 280px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .about-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 16px;
+    background: linear-gradient(135deg, var(--accent), #7c3aed);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .about-icon svg {
+    width: 32px;
+    height: 32px;
+    color: white;
+  }
+
+  .about-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    color: var(--text-primary);
+  }
+
+  .about-version {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0 0 12px;
+  }
+
+  .about-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 0 0 8px;
+  }
+
+  .about-credit {
+    font-size: 11px;
+    color: var(--text-secondary);
+    opacity: 0.7;
+    margin: 0 0 16px;
+  }
+
+  .about-close {
+    padding: 8px 24px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .about-close:hover {
+    background: var(--accent-hover);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu-item,
+    .about-close {
+      transition: none;
+    }
   }
 </style>
