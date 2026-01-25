@@ -31,6 +31,35 @@ struct ReposCommand: AsyncParsableCommand {
             Terminal.setColorEnabled(false)
         }
 
+        // Check if authenticated, offer setup if not
+        if !(await isAuthenticated()) {
+            print("")
+            print(Terminal.warning("You're not logged in to GitHub yet."))
+            print("")
+            print("Would you like to set up RepoBar now? (y/n): ", terminator: "")
+            fflush(stdout)
+
+            if let response = readLine()?.lowercased(), response == "y" || response == "yes" {
+                try await SetupCommand.runSetupWizard()
+
+                // Check if setup was successful
+                if await isAuthenticated() {
+                    print("")
+                    print("Now fetching your repositories...")
+                    print("")
+                } else {
+                    return
+                }
+            } else {
+                print("")
+                print("To use RepoBar, you need to authenticate:")
+                print("  • Run: repobar setup")
+                print("  • Or set: GITHUB_TOKEN environment variable")
+                print("")
+                return
+            }
+        }
+
         let client = GitHubClient.shared
 
         let sortOption: RepoSort
