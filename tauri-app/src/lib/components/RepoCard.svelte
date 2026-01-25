@@ -39,7 +39,7 @@
 
   async function handleClick() {
     try {
-      await openUrl(repo.htmlUrl);
+      await openUrl(repo.html_url);
     } catch (err) {
       console.error('Failed to open URL:', err);
     }
@@ -63,10 +63,10 @@
   class:selected={isSelected}
   onclick={handleClick}
   data-repo-index={dataIndex}
-  title="Open {repo.fullName} on GitHub"
+  title="Open {repo.full_name} on GitHub"
 >
   <div class="repo-header">
-    <span class="repo-name truncate">{repo.fullName}</span>
+    <span class="repo-name truncate">{repo.full_name}</span>
     <StatusBadge status={getCIStatus()} />
   </div>
 
@@ -78,18 +78,18 @@
       </span>
     {/if}
 
-    {#if repo.stargazersCount && repo.stargazersCount > 0}
-      <span class="stars" title="{repo.stargazersCount} stars">
+    {#if repo.stargazers_count && repo.stargazers_count > 0}
+      <span class="stars" title="{repo.stargazers_count} stars">
         <svg class="star-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/>
         </svg>
-        {repo.stargazersCount}
+        {repo.stargazers_count}
       </span>
     {/if}
 
-    {#if repo.pushedAt}
+    {#if repo.pushed_at}
       <span class="pushed" title="Last pushed">
-        {formatRelativeTime(repo.pushedAt)}
+        {formatRelativeTime(repo.pushed_at)}
       </span>
     {/if}
   </div>

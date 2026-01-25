@@ -133,7 +133,7 @@
     const repos = $repoStore.repos;
     if (selectedIndex >= 0 && selectedIndex < repos.length) {
       try {
-        await openUrl(repos[selectedIndex].htmlUrl);
+        await openUrl(repos[selectedIndex].html_url);
       } catch (err) {
         console.error('Failed to open URL:', err);
       }

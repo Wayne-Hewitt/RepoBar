@@ -1,34 +1,34 @@
-// Types matching Rust models
+// Types matching Rust models (snake_case to match GitHub API response)
 
 export interface RepositoryOwner {
   id: number;
   login: string;
-  avatarUrl?: string;
-  htmlUrl?: string;
+  avatar_url?: string;
+  html_url?: string;
 }
 
 export interface Repository {
   id: number;
   name: string;
-  fullName: string;
+  full_name: string;
   owner: RepositoryOwner;
-  htmlUrl: string;
+  html_url: string;
   description?: string;
   fork: boolean;
   url: string;
-  createdAt?: string;
-  updatedAt?: string;
-  pushedAt?: string;
+  created_at?: string;
+  updated_at?: string;
+  pushed_at?: string;
   homepage?: string;
   size?: number;
-  stargazersCount?: number;
-  watchersCount?: number;
+  stargazers_count?: number;
+  watchers_count?: number;
   language?: string;
-  forksCount?: number;
-  openIssuesCount?: number;
-  defaultBranch?: string;
+  forks_count?: number;
+  open_issues_count?: number;
+  default_branch?: string;
   visibility?: string;
-  isPrivate: boolean;
+  private: boolean;
 }
 
 export interface User {
@@ -36,14 +36,14 @@ export interface User {
   login: string;
   name?: string;
   email?: string;
-  avatarUrl?: string;
-  htmlUrl: string;
-  publicRepos?: number;
-  publicGists?: number;
+  avatar_url?: string;
+  html_url: string;
+  public_repos?: number;
+  public_gists?: number;
   followers?: number;
   following?: number;
-  createdAt?: string;
-  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface AuthStatus {
@@ -53,7 +53,7 @@ export interface AuthStatus {
 }
 
 export interface HealthStatus {
-  cliAvailable: boolean;
+  cli_available: boolean;
   authenticated: boolean;
   username?: string;
 }

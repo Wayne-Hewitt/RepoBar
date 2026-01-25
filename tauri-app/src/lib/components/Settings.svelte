@@ -65,9 +65,9 @@
         <h3 class="section-title">Account</h3>
         <div class="section-content">
           <div class="account-row">
-            {#if $repoStore.user?.avatarUrl}
+            {#if $repoStore.user?.avatar_url}
               <img
-                src={$repoStore.user.avatarUrl}
+                src={$repoStore.user.avatar_url}
                 alt="{$repoStore.user.login}'s avatar"
                 class="account-avatar"
               />
