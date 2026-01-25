@@ -117,97 +117,133 @@
 </script>
 
 <div class="panel">
-  <header class="panel-header">
+  <header class="panel-header glass-card">
     <button class="back-btn" onclick={goBack} title="Back">
       <svg viewBox="0 0 16 16" fill="currentColor">
         <path fill-rule="evenodd" d="M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z"/>
       </svg>
     </button>
-    <svg class="header-icon" viewBox="0 0 16 16" fill="currentColor">
-      <path d={sectionIcon}/>
-    </svg>
+    <div class="header-icon-wrapper">
+      <svg class="header-icon" viewBox="0 0 16 16" fill="currentColor">
+        <path d={sectionIcon}/>
+      </svg>
+    </div>
     <span class="panel-title">{sectionTitle}</span>
   </header>
 
   <div class="panel-content">
     {#if loading}
-      <div class="loading">Loading...</div>
+      <div class="loading-state glass-card">
+        <span class="spinner"></span>
+        <span>Loading...</span>
+      </div>
     {:else if error}
-      <div class="error">{error}</div>
+      <div class="error-state glass-card">{error}</div>
     {:else if section === 'issues'}
       {#if issues.length === 0}
-        <div class="empty">No open issues</div>
+        <div class="empty-state glass-card">No open issues</div>
       {:else}
-        <ul class="item-list">
+        <div class="item-list">
           {#each issues as issue}
-            <li>
-              <button class="item" onclick={() => handleItemClick(issue.html_url)}>
-                <div class="item-header">
-                  <span class="item-number">#{issue.number}</span>
-                  <span class="item-time">{formatRelativeTime(issue.updated_at)}</span>
+            <button class="item glass-card" onclick={() => handleItemClick(issue.html_url)}>
+              <div class="item-row">
+                <div class="item-icon accent-bg">
+                  <svg viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/>
+                    <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/>
+                  </svg>
                 </div>
-                <span class="item-title">{issue.title}</span>
-                {#if issue.labels && issue.labels.length > 0}
-                  <div class="labels">
-                    {#each issue.labels.slice(0, 3) as label}
-                      <span
-                        class="label"
-                        style="background-color: #{label.color || '666'}"
-                      >
-                        {label.name}
-                      </span>
-                    {/each}
+                <div class="item-content">
+                  <div class="item-header">
+                    <span class="item-number">#{issue.number}</span>
+                    <span class="item-time">{formatRelativeTime(issue.updated_at)}</span>
                   </div>
-                {/if}
-              </button>
-            </li>
+                  <span class="item-title">{issue.title}</span>
+                  {#if issue.labels && issue.labels.length > 0}
+                    <div class="labels">
+                      {#each issue.labels.slice(0, 3) as label}
+                        <span
+                          class="label"
+                          style="background-color: #{label.color || '666'}"
+                        >
+                          {label.name}
+                        </span>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+                <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                  <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+                </svg>
+              </div>
+            </button>
           {/each}
-        </ul>
+        </div>
       {/if}
     {:else if section === 'prs'}
       {#if pullRequests.length === 0}
-        <div class="empty">No open pull requests</div>
+        <div class="empty-state glass-card">No open pull requests</div>
       {:else}
-        <ul class="item-list">
+        <div class="item-list">
           {#each pullRequests as pr}
-            <li>
-              <button class="item" onclick={() => handleItemClick(pr.html_url)}>
-                <div class="item-header">
-                  <span class="item-number">
-                    {#if pr.draft}<span class="draft-badge">Draft</span>{/if}
-                    #{pr.number}
-                  </span>
-                  <span class="item-time">{formatRelativeTime(pr.updated_at)}</span>
+            <button class="item glass-card" onclick={() => handleItemClick(pr.html_url)}>
+              <div class="item-row">
+                <div class="item-icon accent-bg">
+                  <svg viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/>
+                  </svg>
                 </div>
-                <span class="item-title">{pr.title}</span>
-                {#if pr.user}
-                  <span class="item-author">by {pr.user.login}</span>
-                {/if}
-              </button>
-            </li>
+                <div class="item-content">
+                  <div class="item-header">
+                    <span class="item-number">
+                      {#if pr.draft}<span class="draft-badge">Draft</span>{/if}
+                      #{pr.number}
+                    </span>
+                    <span class="item-time">{formatRelativeTime(pr.updated_at)}</span>
+                  </div>
+                  <span class="item-title">{pr.title}</span>
+                  {#if pr.user}
+                    <span class="item-author">by {pr.user.login}</span>
+                  {/if}
+                </div>
+                <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                  <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+                </svg>
+              </div>
+            </button>
           {/each}
-        </ul>
+        </div>
       {/if}
     {:else if section === 'commits'}
       {#if commits.length === 0}
-        <div class="empty">No commits</div>
+        <div class="empty-state glass-card">No commits</div>
       {:else}
-        <ul class="item-list">
+        <div class="item-list">
           {#each commits as commit}
-            <li>
-              <button class="item" onclick={() => handleItemClick(commit.html_url)}>
-                <div class="item-header">
-                  <span class="item-sha">{commit.sha.slice(0, 7)}</span>
-                  <span class="item-time">{formatRelativeTime(commit.commit.author?.date)}</span>
+            <button class="item glass-card" onclick={() => handleItemClick(commit.html_url)}>
+              <div class="item-row">
+                <div class="item-icon">
+                  <svg viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M11.93 8.5a4.002 4.002 0 0 1-7.86 0H.75a.75.75 0 0 1 0-1.5h3.32a4.002 4.002 0 0 1 7.86 0h3.32a.75.75 0 0 1 0 1.5Zm-1.43-.75a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z"/>
+                  </svg>
                 </div>
-                <span class="item-title">{truncateMessage(commit.commit.message)}</span>
-                {#if commit.commit.author?.name}
-                  <span class="item-author">by {commit.commit.author.name}</span>
-                {/if}
-              </button>
-            </li>
+                <div class="item-content">
+                  <div class="item-header">
+                    <span class="item-sha">{commit.sha.slice(0, 7)}</span>
+                    <span class="item-time">{formatRelativeTime(commit.commit.author?.date)}</span>
+                  </div>
+                  <span class="item-title">{truncateMessage(commit.commit.message)}</span>
+                  {#if commit.commit.author?.name}
+                    <span class="item-author">by {commit.commit.author.name}</span>
+                  {/if}
+                </div>
+                <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                  <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+                </svg>
+              </div>
+            </button>
           {/each}
-        </ul>
+        </div>
       {/if}
     {/if}
 
@@ -235,8 +271,8 @@
     align-items: center;
     gap: var(--space-sm);
     padding: var(--space-sm) var(--space-md);
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-secondary);
+    margin: var(--space-sm);
+    border-radius: var(--radius-lg) !important;
   }
 
   .back-btn {
@@ -245,16 +281,17 @@
     justify-content: center;
     width: 28px;
     height: 28px;
-    background: transparent;
+    padding: 0;
+    background: rgba(255, 255, 255, 0.1);
     border: none;
     border-radius: var(--radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
-    transition: background-color 0.1s ease, color 0.1s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   .back-btn:hover {
-    background: var(--bg-hover);
+    background: rgba(255, 255, 255, 0.15);
     color: var(--text-primary);
   }
 
@@ -263,10 +300,20 @@
     height: 16px;
   }
 
+  .header-icon-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(88, 166, 255, 0.15);
+  }
+
   .header-icon {
-    width: 16px;
-    height: 16px;
-    color: var(--text-secondary);
+    width: 14px;
+    height: 14px;
+    color: var(--accent);
   }
 
   .panel-title {
@@ -279,49 +326,85 @@
   .panel-content {
     flex: 1;
     overflow-y: auto;
-    padding: var(--space-sm);
+    padding: 0 var(--space-sm) var(--space-sm);
   }
 
-  .loading,
-  .empty,
-  .error {
-    text-align: center;
+  .loading-state,
+  .empty-state,
+  .error-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
     padding: var(--space-lg);
     color: var(--text-secondary);
     font-size: 13px;
   }
 
-  .error {
-    color: var(--error, #f85149);
+  .error-state {
+    color: var(--status-error);
   }
 
   .item-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  .item-list li {
-    margin-bottom: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
   }
 
   .item {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
     width: 100%;
     padding: var(--space-sm);
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-sm);
     cursor: pointer;
     text-align: left;
     color: var(--text-primary);
-    transition: background-color 0.1s ease;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
 
   .item:hover {
-    background: var(--bg-hover);
+    transform: translateY(-1px);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.25),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .item-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+  }
+
+  .item-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .item-icon svg {
+    width: 14px;
+    height: 14px;
+    color: var(--text-secondary);
+  }
+
+  .item-icon.accent-bg {
+    background: rgba(88, 166, 255, 0.15);
+  }
+
+  .item-icon.accent-bg svg {
+    color: var(--accent);
+  }
+
+  .item-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
   .item-header {
@@ -332,45 +415,60 @@
 
   .item-number,
   .item-sha {
-    font-family: monospace;
-    font-size: 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
     color: var(--accent);
+    font-weight: 500;
   }
 
   .item-time {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-secondary);
+    opacity: 0.8;
   }
 
   .item-title {
-    font-size: 13px;
-    line-height: 1.3;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-primary);
   }
 
   .item-author {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-secondary);
+    opacity: 0.8;
+  }
+
+  .item-chevron {
+    width: 12px;
+    height: 12px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    margin-top: 8px;
+    opacity: 0.6;
   }
 
   .draft-badge {
-    background: var(--text-secondary);
-    color: var(--bg-primary);
-    font-size: 10px;
+    background: rgba(107, 114, 128, 0.3);
+    color: var(--text-secondary);
+    font-size: 9px;
     padding: 1px 4px;
     border-radius: 3px;
     margin-right: 4px;
     font-family: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
   }
 
   .labels {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    margin-top: 2px;
+    margin-top: 4px;
   }
 
   .label {
-    font-size: 10px;
+    font-size: 9px;
     padding: 2px 6px;
     border-radius: 10px;
     color: white;
@@ -384,20 +482,20 @@
     gap: var(--space-xs);
     width: 100%;
     margin-top: var(--space-md);
-    padding: var(--space-sm);
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
+    padding: var(--space-sm) var(--space-md);
+    background: rgba(88, 166, 255, 0.1);
+    border: 1px solid rgba(88, 166, 255, 0.2);
+    border-radius: var(--radius-md);
+    color: var(--accent);
     font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .view-all-btn:hover {
-    background: var(--bg-hover);
-    color: var(--text-primary);
-    border-color: var(--accent);
+    background: rgba(88, 166, 255, 0.15);
+    border-color: rgba(88, 166, 255, 0.3);
   }
 
   .view-all-btn svg {
@@ -410,6 +508,10 @@
     .item,
     .view-all-btn {
       transition: none;
+    }
+
+    .item:hover {
+      transform: none;
     }
   }
 </style>
