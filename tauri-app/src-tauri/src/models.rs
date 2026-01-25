@@ -118,3 +118,69 @@ pub struct PRCounts {
     pub repo_id: i64,
     pub open_prs: i64,
 }
+
+/// GitHub Issue (simplified)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Issue {
+    pub id: i64,
+    pub number: i64,
+    pub title: String,
+    pub state: String,
+    pub html_url: String,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub user: Option<IssueUser>,
+    pub labels: Option<Vec<IssueLabel>>,
+}
+
+/// Issue/PR author (simplified)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IssueUser {
+    pub login: String,
+    pub avatar_url: Option<String>,
+}
+
+/// Issue label
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IssueLabel {
+    pub name: String,
+    pub color: Option<String>,
+}
+
+/// GitHub Pull Request (simplified)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PullRequest {
+    pub id: i64,
+    pub number: i64,
+    pub title: String,
+    pub state: String,
+    pub html_url: String,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub user: Option<IssueUser>,
+    pub draft: Option<bool>,
+    pub merged_at: Option<String>,
+}
+
+/// GitHub Commit (simplified)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Commit {
+    pub sha: String,
+    pub html_url: String,
+    pub commit: CommitDetails,
+}
+
+/// Commit details
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CommitDetails {
+    pub message: String,
+    pub author: Option<CommitAuthor>,
+}
+
+/// Commit author
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CommitAuthor {
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub date: Option<String>,
+}

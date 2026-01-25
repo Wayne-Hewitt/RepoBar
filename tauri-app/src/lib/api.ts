@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -83,4 +83,25 @@ export async function getContributions(owner: string, repo: string, repoId: numb
  */
 export async function getPRCounts(owner: string, repo: string, repoId: number): Promise<PRCounts> {
   return invoke<PRCounts>('get_pr_counts', { owner, repo, repo_id: repoId });
+}
+
+/**
+ * Get recent issues for a repository
+ */
+export async function getIssues(owner: string, repo: string, limit: number = 5): Promise<Issue[]> {
+  return invoke<Issue[]>('get_issues', { owner, repo, limit });
+}
+
+/**
+ * Get recent pull requests for a repository
+ */
+export async function getPullRequests(owner: string, repo: string, limit: number = 5): Promise<PullRequest[]> {
+  return invoke<PullRequest[]>('get_pull_requests', { owner, repo, limit });
+}
+
+/**
+ * Get recent commits for a repository
+ */
+export async function getCommits(owner: string, repo: string, limit: number = 5): Promise<Commit[]> {
+  return invoke<Commit[]>('get_commits', { owner, repo, limit });
 }
