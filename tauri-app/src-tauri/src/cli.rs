@@ -19,7 +19,7 @@ pub fn resolve_cli_path(app: &tauri::AppHandle) -> Result<PathBuf, RepoBarError>
             path: format!("Failed to get resource dir: {}", e),
         })?;
 
-    let cli_path = resource_path.join("repobar.exe");
+    let cli_path = resource_path.join("resources").join("repobar.exe");
 
     if !cli_path.exists() {
         // Try development path
