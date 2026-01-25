@@ -228,6 +228,31 @@ pub async fn logout(app: AppHandle) -> Result<(), RepoBarError> {
     Ok(())
 }
 
+/// Validate repository identifier (owner or repo name)
+fn validate_repo_identifier(value: &str, field_name: &str) -> Result<(), RepoBarError> {
+    // GitHub usernames/repo names: alphanumeric, hyphens, max 100 chars
+    // Cannot start with hyphen, cannot contain consecutive hyphens (for usernames)
+    if value.is_empty() {
+        return Err(RepoBarError::InvalidUrl {
+            url: value.to_string(),
+            reason: format!("{} cannot be empty", field_name),
+        });
+    }
+    if value.len() > 100 {
+        return Err(RepoBarError::InvalidUrl {
+            url: value.to_string(),
+            reason: format!("{} is too long", field_name),
+        });
+    }
+    if value.contains('/') || value.contains("..") || value.contains(' ') {
+        return Err(RepoBarError::InvalidUrl {
+            url: value.to_string(),
+            reason: format!("{} contains invalid characters", field_name),
+        });
+    }
+    Ok(())
+}
+
 /// Validate that a URL is a valid GitHub URL
 fn validate_github_url(url: &str) -> Result<(), RepoBarError> {
     // Must start with https://
@@ -481,6 +506,10 @@ pub async fn get_pr_counts(_app: AppHandle, owner: String, repo: String, repo_id
 /// Get recent issues for a repository
 #[tauri::command]
 pub async fn get_issues(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Issue>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
     #[cfg(target_os = "windows")]
     {
         use tokio::process::Command;
@@ -508,10 +537,10 @@ pub async fn get_issues(_app: AppHandle, owner: String, repo: String, limit: u32
                 message: format!("Failed to parse issues: {}", e),
             })?;
 
-        // Filter out items that have "pull_request" field
+        // Filter out items that have "pull_request" field (PRs are included in issues endpoint)
         let issues: Vec<Issue> = all_items
             .into_iter()
-            .filter(|item| !item.get("pull_request").is_some())
+            .filter(|item| item.get("pull_request").is_none())
             .filter_map(|item| serde_json::from_value(item).ok())
             .collect();
 
@@ -525,6 +554,10 @@ pub async fn get_issues(_app: AppHandle, owner: String, repo: String, limit: u32
 /// Get recent pull requests for a repository
 #[tauri::command]
 pub async fn get_pull_requests(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<PullRequest>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
     #[cfg(target_os = "windows")]
     {
         use tokio::process::Command;
@@ -560,6 +593,10 @@ pub async fn get_pull_requests(_app: AppHandle, owner: String, repo: String, lim
 /// Get recent commits for a repository
 #[tauri::command]
 pub async fn get_commits(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Commit>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
     #[cfg(target_os = "windows")]
     {
         use tokio::process::Command;

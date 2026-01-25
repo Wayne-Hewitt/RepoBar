@@ -12,33 +12,50 @@
   let pullRequests: PullRequest[] = $state([]);
   let commits: Commit[] = $state([]);
   let loading = $state(true);
+  let error: string | null = $state(null);
   let activeTab: 'issues' | 'prs' | 'commits' = $state('issues');
 
-  // Load data when component mounts
+  // Load data when component mounts or repo changes
   $effect(() => {
-    loadData();
-  });
+    // Track repo.id so effect re-runs when repo changes
+    const repoId = repo.id;
+    let cancelled = false;
 
-  async function loadData() {
-    loading = true;
-    const [owner, name] = repo.full_name.split('/');
+    async function load() {
+      loading = true;
+      error = null;
+      const [owner, name] = repo.full_name.split('/');
 
-    try {
-      const [issuesData, prsData, commitsData] = await Promise.all([
-        getIssues(owner, name, 5),
-        getPullRequests(owner, name, 5),
-        getCommits(owner, name, 5),
-      ]);
+      try {
+        const [issuesData, prsData, commitsData] = await Promise.all([
+          getIssues(owner, name, 5),
+          getPullRequests(owner, name, 5),
+          getCommits(owner, name, 5),
+        ]);
 
-      issues = issuesData;
-      pullRequests = prsData;
-      commits = commitsData;
-    } catch (err) {
-      console.error('Failed to load repo details:', err);
-    } finally {
-      loading = false;
+        if (!cancelled) {
+          issues = issuesData;
+          pullRequests = prsData;
+          commits = commitsData;
+        }
+      } catch (err) {
+        console.error('Failed to load repo details:', err);
+        if (!cancelled) {
+          error = 'Failed to load details';
+        }
+      } finally {
+        if (!cancelled) {
+          loading = false;
+        }
+      }
     }
-  }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  });
 
   function formatRelativeTime(dateString: string | undefined): string {
     if (!dateString) return '';
@@ -118,6 +135,8 @@
   <div class="tab-content">
     {#if loading}
       <div class="loading">Loading...</div>
+    {:else if error}
+      <div class="error">{error}</div>
     {:else if activeTab === 'issues'}
       {#if issues.length === 0}
         <div class="empty">No open issues</div>
@@ -223,6 +242,13 @@
   .loading,
   .empty {
     color: var(--text-secondary);
+    font-size: 11px;
+    text-align: center;
+    padding: var(--space-md);
+  }
+
+  .error {
+    color: var(--error, #f85149);
     font-size: 11px;
     text-align: center;
     padding: var(--space-md);
