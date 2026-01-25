@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{AuthStatus, CIStatus, ContributionData, HealthStatus, PRCounts, Repository, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{AuthStatus, CIStatus, Commit, ContributionData, HealthStatus, Issue, PRCounts, PullRequest, Repository, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 /// Get list of repositories
 #[tauri::command]
@@ -476,4 +476,118 @@ pub async fn get_pr_counts(_app: AppHandle, owner: String, repo: String, repo_id
         repo_id,
         open_prs: 0,
     })
+}
+
+/// Get recent issues for a repository
+#[tauri::command]
+pub async fn get_issues(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Issue>, RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        let output = Command::new("gh")
+            .args([
+                "api",
+                &format!("repos/{}/{}/issues?state=open&per_page={}&sort=updated", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+
+        // Filter out pull requests (GitHub API returns PRs in issues endpoint)
+        let all_items: Vec<serde_json::Value> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse issues: {}", e),
+            })?;
+
+        // Filter out items that have "pull_request" field
+        let issues: Vec<Issue> = all_items
+            .into_iter()
+            .filter(|item| !item.get("pull_request").is_some())
+            .filter_map(|item| serde_json::from_value(item).ok())
+            .collect();
+
+        return Ok(issues);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
+/// Get recent pull requests for a repository
+#[tauri::command]
+pub async fn get_pull_requests(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<PullRequest>, RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        let output = Command::new("gh")
+            .args([
+                "api",
+                &format!("repos/{}/{}/pulls?state=open&per_page={}&sort=updated", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let prs: Vec<PullRequest> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse pull requests: {}", e),
+            })?;
+
+        return Ok(prs);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
+/// Get recent commits for a repository
+#[tauri::command]
+pub async fn get_commits(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Commit>, RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        let output = Command::new("gh")
+            .args([
+                "api",
+                &format!("repos/{}/{}/commits?per_page={}", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let commits: Vec<Commit> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse commits: {}", e),
+            })?;
+
+        return Ok(commits);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
 }

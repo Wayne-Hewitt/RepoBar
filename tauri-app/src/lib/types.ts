@@ -93,3 +93,58 @@ export interface PRCounts {
   repo_id: number;
   open_prs: number;
 }
+
+// Issue types
+export interface IssueUser {
+  login: string;
+  avatar_url?: string;
+}
+
+export interface IssueLabel {
+  name: string;
+  color?: string;
+}
+
+export interface Issue {
+  id: number;
+  number: number;
+  title: string;
+  state: string;
+  html_url: string;
+  created_at?: string;
+  updated_at?: string;
+  user?: IssueUser;
+  labels?: IssueLabel[];
+}
+
+// Pull Request types
+export interface PullRequest {
+  id: number;
+  number: number;
+  title: string;
+  state: string;
+  html_url: string;
+  created_at?: string;
+  updated_at?: string;
+  user?: IssueUser;
+  draft?: boolean;
+  merged_at?: string;
+}
+
+// Commit types
+export interface CommitAuthor {
+  name?: string;
+  email?: string;
+  date?: string;
+}
+
+export interface CommitDetails {
+  message: string;
+  author?: CommitAuthor;
+}
+
+export interface Commit {
+  sha: string;
+  html_url: string;
+  commit: CommitDetails;
+}
