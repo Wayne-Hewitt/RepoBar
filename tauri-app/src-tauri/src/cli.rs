@@ -4,7 +4,14 @@ use tauri::Manager;
 use tokio::process::Command;
 use tokio::time::timeout;
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
 use crate::error::{parse_cli_error, RepoBarError};
+
+// Windows: CREATE_NO_WINDOW flag to hide console
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 const CLI_TIMEOUT_SECS: u64 = 30;
 
@@ -46,18 +53,22 @@ pub fn resolve_cli_path(app: &tauri::AppHandle) -> Result<PathBuf, RepoBarError>
 pub async fn run_cli(app: &tauri::AppHandle, args: &[&str]) -> Result<String, RepoBarError> {
     let cli_path = resolve_cli_path(app)?;
 
-    let output = timeout(
-        Duration::from_secs(CLI_TIMEOUT_SECS),
-        Command::new(&cli_path).args(args).output(),
-    )
-    .await
-    .map_err(|_| RepoBarError::CliTimeout {
-        timeout_secs: CLI_TIMEOUT_SECS,
-    })?
-    .map_err(|e| RepoBarError::CliCrashed {
-        exit_code: -1,
-        stderr: e.to_string(),
-    })?;
+    let mut cmd = Command::new(&cli_path);
+    cmd.args(args);
+
+    // Hide console window on Windows to prevent flashing
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let output = timeout(Duration::from_secs(CLI_TIMEOUT_SECS), cmd.output())
+        .await
+        .map_err(|_| RepoBarError::CliTimeout {
+            timeout_secs: CLI_TIMEOUT_SECS,
+        })?
+        .map_err(|e| RepoBarError::CliCrashed {
+            exit_code: -1,
+            stderr: e.to_string(),
+        })?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).to_string();
