@@ -106,8 +106,19 @@ pub fn run() {
             let menu = Menu::with_items(app, &[&refresh, &separator1, &settings, &separator2, &quit])?;
 
             // Create tray icon with ID for later reference
+            // Use default window icon, or fall back to loading from file
+            let icon = app.default_window_icon()
+                .cloned()
+                .or_else(|| {
+                    // Try to load icon from resources as fallback
+                    let icon_path = app.path().resource_dir().ok()?.join("icons").join("icon.ico");
+                    let icon_data = std::fs::read(&icon_path).ok()?;
+                    tauri::image::Image::from_bytes(&icon_data).ok()
+                })
+                .expect("Failed to load tray icon - ensure icons/icon.ico exists");
+
             let _tray = TrayIconBuilder::with_id("main")
-                .icon(app.default_window_icon().unwrap().clone())
+                .icon(icon)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .tooltip("RepoBar - GitHub Repository Manager")

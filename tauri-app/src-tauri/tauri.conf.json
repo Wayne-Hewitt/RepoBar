@@ -43,7 +43,8 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "resources/*": "./resources/"
+      "resources/*": "./resources/",
+      "icons/icon.ico": "./icons/"
     },
     "windows": {
       "certificateThumbprint": null,
