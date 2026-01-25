@@ -86,23 +86,28 @@
   class:expanded
   data-repo-index={dataIndex}
 >
-  <button
-    class="repo-header-btn"
-    onclick={handleCardClick}
-    title={expanded ? "Collapse" : "Expand to see details"}
-  >
-    <div class="repo-header">
+  <div class="repo-header">
+    <button
+      class="repo-header-btn"
+      onclick={handleCardClick}
+      title={expanded ? "Collapse" : "Expand to see details"}
+    >
       <span class="expand-icon">{expanded ? '▼' : '▶'}</span>
       <span class="repo-name truncate">{repo.full_name}</span>
-      <button
-        class="ci-badge-btn"
-        onclick={handleOpenCIStatus}
-        title={ciStatus !== 'unknown' ? 'View CI runs' : 'CI status unknown'}
-      >
-        <StatusBadge status={ciStatus} />
-      </button>
-    </div>
+    </button>
+    <button
+      class="ci-badge-btn"
+      onclick={handleOpenCIStatus}
+      title={ciStatus !== 'unknown' ? 'View CI runs' : 'CI status unknown'}
+    >
+      <StatusBadge status={ciStatus} />
+    </button>
+  </div>
 
+  <button
+    class="repo-meta-btn"
+    onclick={handleCardClick}
+  >
     <div class="repo-meta">
       {#if repo.language}
         <span class="lang">
@@ -201,6 +206,20 @@
     outline: none;
   }
 
+  .repo-meta-btn {
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    padding: 0;
+    width: 100%;
+    text-align: left;
+    color: inherit;
+  }
+
+  .repo-meta-btn:focus {
+    outline: none;
+  }
+
   .repo-header {
     display: flex;
     align-items: center;
@@ -294,7 +313,9 @@
   @media (prefers-reduced-motion: reduce) {
     .repo-card,
     .ci-badge-btn,
-    .open-repo-btn {
+    .open-repo-btn,
+    .repo-header-btn,
+    .repo-meta-btn {
       transition: none;
     }
   }
