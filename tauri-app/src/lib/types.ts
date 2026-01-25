@@ -87,3 +87,9 @@ export interface ContributionData {
   weeks: WeeklyCommitActivity[];
   total_commits: number;
 }
+
+// PR counts
+export interface PRCounts {
+  repo_id: number;
+  open_prs: number;
+}

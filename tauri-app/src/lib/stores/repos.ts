@@ -1,6 +1,6 @@
 import { writable, derived } from 'svelte/store';
-import type { Repository, User, RepoBarError, CIStatus, ContributionData } from '../types';
-import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions } from '../api';
+import type { Repository, User, RepoBarError, CIStatus, ContributionData, PRCounts } from '../types';
+import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions, getPRCounts } from '../api';
 
 // Store state interface
 interface RepoStoreState {
@@ -12,6 +12,7 @@ interface RepoStoreState {
   authenticated: boolean;
   ciStatuses: Record<number, CIStatus>;  // Map of repo_id -> CI status
   contributions: Record<number, ContributionData>;  // Map of repo_id -> contribution data
+  prCounts: Record<number, PRCounts>;  // Map of repo_id -> PR counts
 }
 
 // Initial state
@@ -24,6 +25,7 @@ const initialState: RepoStoreState = {
   authenticated: false,
   ciStatuses: {},
   contributions: {},
+  prCounts: {},
 };
 
 // Create the store
@@ -74,9 +76,10 @@ function createRepoStore() {
 
         await setTrayState('default');
 
-        // Fetch CI statuses and contributions in the background (don't block UI)
+        // Fetch CI statuses, contributions, and PR counts in the background (don't block UI)
         fetchCIStatuses(repos);
         fetchContributions(repos);
+        fetchPRCounts(repos);
       } catch (err) {
         const error = err as RepoBarError;
 
@@ -129,6 +132,16 @@ function createRepoStore() {
         contributions: { ...state.contributions, [repoId]: data },
       }));
     },
+
+    /**
+     * Update PR counts for a repository
+     */
+    setPRCounts(repoId: number, data: PRCounts): void {
+      update(state => ({
+        ...state,
+        prCounts: { ...state.prCounts, [repoId]: data },
+      }));
+    },
   };
 }
 
@@ -168,6 +181,29 @@ async function fetchContributions(repos: Repository[]): Promise<void> {
     } catch (err) {
       console.debug(`Failed to fetch contributions for ${repo.full_name}:`, err);
     }
+  }
+}
+
+// Helper function to fetch PR counts for all repos
+async function fetchPRCounts(repos: Repository[]): Promise<void> {
+  // Limit concurrent requests to avoid rate limiting
+  const batchSize = 5;
+
+  for (let i = 0; i < repos.length; i += batchSize) {
+    const batch = repos.slice(i, i + batchSize);
+
+    await Promise.all(
+      batch.map(async (repo) => {
+        try {
+          const [owner, name] = repo.full_name.split('/');
+          const counts = await getPRCounts(owner, name, repo.id);
+          repoStore.setPRCounts(repo.id, counts);
+        } catch (err) {
+          // Silently ignore PR count fetch errors
+          console.debug(`Failed to fetch PR counts for ${repo.full_name}:`, err);
+        }
+      })
+    );
   }
 }
 

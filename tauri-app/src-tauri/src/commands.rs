@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{AuthStatus, CIStatus, ContributionData, HealthStatus, Repository, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{AuthStatus, CIStatus, ContributionData, HealthStatus, PRCounts, Repository, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 /// Get list of repositories
 #[tauri::command]
@@ -431,5 +431,49 @@ pub async fn get_contributions(_app: AppHandle, owner: String, repo: String, rep
         repo_id,
         weeks: vec![],
         total_commits: 0,
+    })
+}
+
+/// Get open PR count for a repository
+#[tauri::command]
+pub async fn get_pr_counts(_app: AppHandle, owner: String, repo: String, repo_id: i64) -> Result<PRCounts, RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use tokio::process::Command;
+
+        // Use GitHub search API to count open PRs
+        let output = Command::new("gh")
+            .args([
+                "api",
+                &format!("search/issues?q=repo:{}/{}+type:pr+state:open&per_page=1", owner, repo),
+                "--jq",
+                ".total_count",
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(PRCounts {
+                repo_id,
+                open_prs: 0,
+            });
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let open_prs: i64 = stdout.trim().parse().unwrap_or(0);
+
+        return Ok(PRCounts {
+            repo_id,
+            open_prs,
+        });
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(PRCounts {
+        repo_id,
+        open_prs: 0,
     })
 }

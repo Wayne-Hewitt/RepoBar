@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -68,12 +68,19 @@ export async function getTrayState(): Promise<TrayState> {
  * Get CI status for a repository
  */
 export async function getCIStatus(owner: string, repo: string, repoId: number): Promise<CIStatus> {
-  return invoke<CIStatus>('get_ci_status', { owner, repo, repoId });
+  return invoke<CIStatus>('get_ci_status', { owner, repo, repo_id: repoId });
 }
 
 /**
  * Get contribution data for a repository
  */
 export async function getContributions(owner: string, repo: string, repoId: number): Promise<ContributionData> {
-  return invoke<ContributionData>('get_contributions', { owner, repo, repoId });
+  return invoke<ContributionData>('get_contributions', { owner, repo, repo_id: repoId });
+}
+
+/**
+ * Get open PR count for a repository
+ */
+export async function getPRCounts(owner: string, repo: string, repoId: number): Promise<PRCounts> {
+  return invoke<PRCounts>('get_pr_counts', { owner, repo, repo_id: repoId });
 }

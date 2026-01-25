@@ -111,3 +111,10 @@ pub struct ContributionData {
     pub weeks: Vec<WeeklyCommitActivity>,
     pub total_commits: i64,
 }
+
+/// Pull request counts for a repository
+#[derive(Debug, Clone, Serialize)]
+pub struct PRCounts {
+    pub repo_id: i64,
+    pub open_prs: i64,
+}
