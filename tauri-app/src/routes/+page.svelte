@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import { repoStore } from '$lib/stores/repos';
+  import { navigationStore } from '$lib/stores/navigation';
   import { checkAuth, openUrl } from '$lib/api';
   import Header from '$lib/components/Header.svelte';
   import RepoList from '$lib/components/RepoList.svelte';
@@ -9,6 +10,8 @@
   import Welcome from '$lib/components/Welcome.svelte';
   import Settings from '$lib/components/Settings.svelte';
   import ContributionGraph from '$lib/components/ContributionGraph.svelte';
+  import RepoDetailPanel from '$lib/components/RepoDetailPanel.svelte';
+  import SectionPanel from '$lib/components/SectionPanel.svelte';
   import type { WeeklyCommitActivity } from '$lib/types';
 
   let showSettings = $state(false);
@@ -17,6 +20,10 @@
 
   let unlistenRefresh: UnlistenFn | null = null;
   let unlistenSettings: UnlistenFn | null = null;
+
+  // Get current navigation state
+  let currentView = $derived($navigationStore.currentView);
+  let selectedRepo = $derived($navigationStore.selectedRepo);
 
   // Aggregate contribution data from all repos
   let aggregatedContributions = $derived.by(() => {
@@ -97,8 +104,20 @@
       return;
     }
 
+    // Handle back navigation with Escape or Backspace
+    if (currentView !== 'list') {
+      if (event.key === 'Escape' || event.key === 'Backspace') {
+        event.preventDefault();
+        navigationStore.goBack();
+        return;
+      }
+    }
+
     // Don't handle if not authenticated
     if (!$repoStore.authenticated) return;
+
+    // Only handle list navigation when on the list view
+    if (currentView !== 'list') return;
 
     const repos = $repoStore.repos;
     const repoCount = repos.length;
@@ -123,13 +142,13 @@
       case 'Enter':
         event.preventDefault();
         if (selectedIndex >= 0 && selectedIndex < repoCount) {
-          openSelectedRepo();
+          navigationStore.openRepo(repos[selectedIndex]);
         }
         break;
 
       case 'Escape':
         event.preventDefault();
-        // Clear selection or close window
+        // Clear selection
         if (selectedIndex >= 0) {
           selectedIndex = -1;
         }
@@ -160,17 +179,6 @@
       selectedElement?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
   }
-
-  async function openSelectedRepo() {
-    const repos = $repoStore.repos;
-    if (selectedIndex >= 0 && selectedIndex < repos.length) {
-      try {
-        await openUrl(repos[selectedIndex].html_url);
-      } catch (err) {
-        console.error('Failed to open URL:', err);
-      }
-    }
-  }
 </script>
 
 <svelte:window on:keydown={handleKeyDown} />
@@ -188,23 +196,40 @@
       <Welcome />
     </div>
   {:else}
-    <!-- Main App -->
-    <div class="main-content fade-in">
-      <Header />
-      {#if aggregatedContributions.weeks.length > 0}
-        <div class="contribution-section">
-          <ContributionGraph
-            weeks={aggregatedContributions.weeks}
-            totalCommits={aggregatedContributions.totalCommits}
-          />
+    <!-- Main App with Navigation -->
+    <div class="nav-container">
+      <!-- List View -->
+      <div class="view-panel" class:active={currentView === 'list'} class:hidden={currentView !== 'list'}>
+        <Header />
+        {#if aggregatedContributions.weeks.length > 0}
+          <div class="contribution-section">
+            <ContributionGraph
+              weeks={aggregatedContributions.weeks}
+              totalCommits={aggregatedContributions.totalCommits}
+            />
+          </div>
+        {/if}
+        <RepoList {selectedIndex} />
+        <Footer onSettingsClick={handleSettingsClick} />
+      </div>
+
+      <!-- Repo Detail View -->
+      {#if currentView === 'repo-detail' && selectedRepo}
+        <div class="view-panel slide-in">
+          <RepoDetailPanel repo={selectedRepo} />
         </div>
       {/if}
-      <RepoList {selectedIndex} />
-      <Footer onSettingsClick={handleSettingsClick} />
+
+      <!-- Section Views (Issues, PRs, Commits) -->
+      {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits') && selectedRepo}
+        <div class="view-panel slide-in">
+          <SectionPanel repo={selectedRepo} section={currentView} />
+        </div>
+      {/if}
     </div>
 
     {#if showSettings}
-      <div class="slide-in">
+      <div class="overlay slide-in">
         <Settings onClose={handleSettingsClose} />
       </div>
     {/if}
@@ -212,8 +237,41 @@
 </div>
 
 <style>
-  .main-content {
-    display: contents;
+  .nav-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .view-panel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-primary);
+  }
+
+  .view-panel.hidden {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .view-panel.active {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
   }
 
   .contribution-section {
@@ -257,7 +315,7 @@
     @keyframes slideIn {
       from {
         opacity: 0;
-        transform: translateX(10px);
+        transform: translateX(20px);
       }
       to {
         opacity: 1;
