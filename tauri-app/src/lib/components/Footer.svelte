@@ -66,7 +66,7 @@
         </svg>
       </div>
       <h2 class="about-title">RepoBar</h2>
-      <p class="about-version">Version 1.6.2</p>
+      <p class="about-version">Version 1.6.3</p>
       <p class="about-desc">GitHub repository manager for your system tray</p>
       <p class="about-credit">Windows port of RepoBar by steipete</p>
       <button class="about-close" onclick={closeAbout}>Close</button>

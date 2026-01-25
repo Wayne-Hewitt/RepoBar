@@ -4,6 +4,24 @@ use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
 use crate::models::{AuthStatus, CIStatus, Commit, ContributionData, HealthStatus, Issue, PRCounts, PullRequest, Repository, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
+// Windows: CREATE_NO_WINDOW flag to hide console windows
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+/// Helper to create a tokio Command with hidden window on Windows
+#[cfg(windows)]
+fn gh_command() -> tokio::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = tokio::process::Command::new("gh");
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
+#[cfg(not(windows))]
+fn gh_command() -> tokio::process::Command {
+    tokio::process::Command::new("gh")
+}
+
 /// Get list of repositories
 #[tauri::command]
 pub async fn get_repos(app: AppHandle, limit: u32) -> Result<Vec<Repository>, RepoBarError> {
@@ -21,10 +39,8 @@ pub async fn get_repos(app: AppHandle, limit: u32) -> Result<Vec<Repository>, Re
     // Fall back to gh CLI
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
         // Get repos sorted by pushed_at, limited
-        let output = Command::new("gh")
+        let output = gh_command()
             .args([
                 "api",
                 &format!("user/repos?sort=pushed&per_page={}", limit),
@@ -72,9 +88,7 @@ pub async fn get_user(app: AppHandle) -> Result<User, RepoBarError> {
     // Fall back to gh CLI
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
-        let output = Command::new("gh")
+        let output = gh_command()
             .args(["api", "user"])
             .output()
             .await
@@ -127,17 +141,15 @@ pub async fn check_auth(app: AppHandle) -> Result<AuthStatus, RepoBarError> {
     // Try gh CLI as fallback (checks if user already has gh auth)
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
         // Check gh auth status
-        if let Ok(output) = Command::new("gh")
+        if let Ok(output) = gh_command()
             .args(["auth", "status"])
             .output()
             .await
         {
             if output.status.success() {
                 // gh is authenticated, try to get username
-                if let Ok(user_output) = Command::new("gh")
+                if let Ok(user_output) = gh_command()
                     .args(["api", "user", "--jq", ".login"])
                     .output()
                     .await
@@ -312,10 +324,8 @@ pub fn open_url(url: String) -> Result<(), RepoBarError> {
 pub async fn get_ci_status(_app: AppHandle, owner: String, repo: String, repo_id: i64) -> Result<CIStatus, RepoBarError> {
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
         // Get the latest workflow run for the default branch
-        let output = Command::new("gh")
+        let output = gh_command()
             .args([
                 "api",
                 &format!("repos/{}/{}/actions/runs?per_page=1&branch=main", owner, repo),
@@ -328,7 +338,7 @@ pub async fn get_ci_status(_app: AppHandle, owner: String, repo: String, repo_id
 
         if !output.status.success() {
             // Try with 'master' branch as fallback
-            let output_master = Command::new("gh")
+            let output_master = gh_command()
                 .args([
                     "api",
                     &format!("repos/{}/{}/actions/runs?per_page=1&branch=master", owner, repo),
@@ -403,10 +413,8 @@ fn parse_workflow_runs(json_str: &str, repo_id: i64) -> Result<CIStatus, RepoBar
 pub async fn get_contributions(_app: AppHandle, owner: String, repo: String, repo_id: i64) -> Result<ContributionData, RepoBarError> {
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
         // Get commit activity for the last year (52 weeks)
-        let output = Command::new("gh")
+        let output = gh_command()
             .args([
                 "api",
                 &format!("repos/{}/{}/stats/commit_activity", owner, repo),
@@ -464,10 +472,8 @@ pub async fn get_contributions(_app: AppHandle, owner: String, repo: String, rep
 pub async fn get_pr_counts(_app: AppHandle, owner: String, repo: String, repo_id: i64) -> Result<PRCounts, RepoBarError> {
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
         // Use GitHub search API to count open PRs
-        let output = Command::new("gh")
+        let output = gh_command()
             .args([
                 "api",
                 &format!("search/issues?q=repo:{}/{}+type:pr+state:open&per_page=1", owner, repo),
@@ -512,9 +518,7 @@ pub async fn get_issues(_app: AppHandle, owner: String, repo: String, limit: u32
 
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
-        let output = Command::new("gh")
+        let output = gh_command()
             .args([
                 "api",
                 &format!("repos/{}/{}/issues?state=open&per_page={}&sort=updated", owner, repo, limit),
@@ -560,9 +564,7 @@ pub async fn get_pull_requests(_app: AppHandle, owner: String, repo: String, lim
 
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
-        let output = Command::new("gh")
+        let output = gh_command()
             .args([
                 "api",
                 &format!("repos/{}/{}/pulls?state=open&per_page={}&sort=updated", owner, repo, limit),
@@ -599,9 +601,7 @@ pub async fn get_commits(_app: AppHandle, owner: String, repo: String, limit: u3
 
     #[cfg(target_os = "windows")]
     {
-        use tokio::process::Command;
-
-        let output = Command::new("gh")
+        let output = gh_command()
             .args([
                 "api",
                 &format!("repos/{}/{}/commits?per_page={}", owner, repo, limit),
