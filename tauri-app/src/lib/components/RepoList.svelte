@@ -69,15 +69,23 @@
       <p class="empty-detail">Your repositories will appear here</p>
     </div>
   {:else}
-    <!-- Repo list -->
-    <div class="repos">
-      {#each $repoStore.repos as repo, index (repo.id)}
-        <RepoCard
-          {repo}
-          isSelected={index === selectedIndex}
-          dataIndex={index}
-        />
-      {/each}
+    <!-- Repo list with optional loading overlay -->
+    <div class="repos-container">
+      {#if $repoStore.isLoading}
+        <div class="loading-overlay">
+          <span class="spinner"></span>
+          <span class="loading-text">Refreshing...</span>
+        </div>
+      {/if}
+      <div class="repos" class:dimmed={$repoStore.isLoading}>
+        {#each $repoStore.repos as repo, index (repo.id)}
+          <RepoCard
+            {repo}
+            isSelected={index === selectedIndex}
+            dataIndex={index}
+          />
+        {/each}
+      </div>
     </div>
   {/if}
 </main>
@@ -90,10 +98,41 @@
     min-height: 0;
   }
 
+  .repos-container {
+    position: relative;
+  }
+
   .repos {
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
+    transition: opacity 0.2s ease;
+  }
+
+  .repos.dimmed {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .loading-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-lg);
+    background: rgba(30, 30, 30, 0.9);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(8px);
+  }
+
+  .loading-text {
+    font-size: 12px;
+    color: var(--text-secondary);
   }
 
   /* Loading skeleton */
@@ -162,6 +201,10 @@
     .skeleton-badge {
       animation: none;
       background: var(--bg-hover);
+    }
+
+    .repos {
+      transition: none;
     }
   }
 
