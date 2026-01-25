@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 
 /// Repository owner (user or organization)
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct RepositoryOwner {
     pub id: i64,
     pub login: String,
@@ -12,7 +11,6 @@ pub struct RepositoryOwner {
 
 /// GitHub repository
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Repository {
     pub id: i64,
     pub name: String,
@@ -40,7 +38,6 @@ pub struct Repository {
 
 /// GitHub user profile
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct User {
     pub id: i64,
     pub login: String,
@@ -66,7 +63,6 @@ pub struct AuthStatus {
 
 /// Health check status
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct HealthStatus {
     pub cli_available: bool,
     pub authenticated: bool,

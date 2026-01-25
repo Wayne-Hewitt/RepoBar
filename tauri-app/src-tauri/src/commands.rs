@@ -23,13 +23,11 @@ pub async fn get_repos(app: AppHandle, limit: u32) -> Result<Vec<Repository>, Re
     {
         use tokio::process::Command;
 
+        // Get repos sorted by pushed_at, limited
         let output = Command::new("gh")
             .args([
-                "api", "user/repos",
-                "--jq", &format!(
-                    "[.[:{}] | .[] | {{name: .name, full_name: .full_name, description: .description, html_url: .html_url, language: .language, stargazers_count: .stargazers_count, pushed_at: .pushed_at, private: .private}}]",
-                    limit
-                ),
+                "api",
+                &format!("user/repos?sort=pushed&per_page={}", limit),
             ])
             .output()
             .await
