@@ -131,6 +131,7 @@ pub struct Issue {
     pub updated_at: Option<String>,
     pub user: Option<IssueUser>,
     pub labels: Option<Vec<IssueLabel>>,
+    pub comments: Option<i64>,
 }
 
 /// Issue/PR author (simplified)

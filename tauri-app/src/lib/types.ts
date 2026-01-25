@@ -115,6 +115,7 @@ export interface Issue {
   updated_at?: string;
   user?: IssueUser;
   labels?: IssueLabel[];
+  comments?: number;
 }
 
 // Pull Request types
