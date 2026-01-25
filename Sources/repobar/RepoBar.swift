@@ -35,7 +35,7 @@ struct SetupCommand: AsyncParsableCommand {
     )
 
     func run() async throws {
-        try await runSetupWizard()
+        try await SetupCommand.runSetupWizard()
     }
 
     static func runSetupWizard() async throws {
