@@ -177,6 +177,20 @@ tauri-app/
 - [x] Download link to GitHub releases for manual install
 - [x] Semantic version comparison (major.minor.patch)
 
+---
+
+## macOS Feature Parity Status
+
+**All core parity features (Phases 12-18) are COMPLETE.**
+
+Remaining phases (19-23) are either low priority or enhancement features beyond macOS:
+- Phase 19 (Low): CLI Tool - standalone binary
+- Phase 20-21 (Enhancement): Issue/PR Detail Views with actions
+- Phase 22 (Enhancement): Quick Actions Bar
+- Phase 23 (Enhancement): System Notifications
+
+---
+
 ### Repository Management
 - [x] Pin repos to top
 - [x] Hide repos from list
