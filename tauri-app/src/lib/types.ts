@@ -118,6 +118,13 @@ export interface Issue {
   comments?: number;
 }
 
+// PR branch reference
+export interface PRBranch {
+  label?: string;
+  ref: string;
+  sha: string;
+}
+
 // Pull Request types
 export interface PullRequest {
   id: number;
@@ -130,6 +137,11 @@ export interface PullRequest {
   user?: IssueUser;
   draft?: boolean;
   merged_at?: string;
+  comments?: number;
+  review_comments?: number;
+  labels?: IssueLabel[];
+  head?: PRBranch;
+  base?: PRBranch;
 }
 
 // Commit types

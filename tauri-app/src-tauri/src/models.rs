@@ -148,6 +148,15 @@ pub struct IssueLabel {
     pub color: Option<String>,
 }
 
+/// PR branch reference
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PRBranch {
+    pub label: Option<String>,
+    #[serde(rename = "ref")]
+    pub ref_name: String,
+    pub sha: String,
+}
+
 /// GitHub Pull Request (simplified)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PullRequest {
@@ -161,6 +170,11 @@ pub struct PullRequest {
     pub user: Option<IssueUser>,
     pub draft: Option<bool>,
     pub merged_at: Option<String>,
+    pub comments: Option<i64>,
+    pub review_comments: Option<i64>,
+    pub labels: Option<Vec<IssueLabel>>,
+    pub head: Option<PRBranch>,
+    pub base: Option<PRBranch>,
 }
 
 /// GitHub Commit (simplified)

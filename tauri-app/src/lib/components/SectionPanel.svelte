@@ -282,6 +282,47 @@
                   {/if}
                   <span class="item-time">{formatRelativeTime(pr.updated_at)}</span>
                 </div>
+                <!-- Branch info -->
+                {#if pr.head && pr.base}
+                  <div class="branch-info">
+                    <span class="branch-name">{pr.head.ref}</span>
+                    <svg class="branch-arrow" viewBox="0 0 16 16" fill="currentColor">
+                      <path fill-rule="evenodd" d="M8.22 2.97a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l2.97-2.97H3.75a.75.75 0 0 1 0-1.5h7.44L8.22 4.03a.75.75 0 0 1 0-1.06Z"/>
+                    </svg>
+                    <span class="branch-name">{pr.base.ref}</span>
+                  </div>
+                {/if}
+                <!-- Labels -->
+                {#if pr.labels && pr.labels.length > 0}
+                  <div class="labels">
+                    {#each pr.labels.slice(0, 4) as label}
+                      <span class="label" style="--label-color: #{label.color || '666'}">
+                        <span class="label-dot"></span>
+                        {label.name}
+                      </span>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+
+              <!-- Comment counts -->
+              <div class="pr-stats">
+                {#if pr.review_comments && pr.review_comments > 0}
+                  <div class="review-count" title="Review comments">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
+                    </svg>
+                    {pr.review_comments}
+                  </div>
+                {/if}
+                {#if pr.comments && pr.comments > 0}
+                  <div class="comment-count" title="Comments">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>
+                    </svg>
+                    {pr.comments}
+                  </div>
+                {/if}
               </div>
 
               <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
@@ -945,6 +986,52 @@
   /* Contribution count */
   .contribution-count {
     color: var(--text-secondary);
+  }
+
+  /* PR branch info */
+  .branch-info {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    margin-top: 4px;
+  }
+
+  .branch-info .branch-name {
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .branch-arrow {
+    width: 12px;
+    height: 12px;
+    color: var(--text-secondary);
+    opacity: 0.6;
+  }
+
+  /* PR stats container */
+  .pr-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+    align-items: flex-end;
+  }
+
+  .review-count {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--status-success);
+  }
+
+  .review-count svg {
+    width: 12px;
+    height: 12px;
   }
 
   @media (prefers-reduced-motion: reduce) {
