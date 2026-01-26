@@ -22,6 +22,43 @@
   let loading = $state(true);
   let error: string | null = $state(null);
 
+  // Filter state for issues
+  type IssueStateFilter = 'open' | 'closed' | 'all';
+  let issueStateFilter: IssueStateFilter = $state('open');
+
+  // Filter state for PRs
+  type PRStateFilter = 'open' | 'closed' | 'merged' | 'all';
+  let prStateFilter: PRStateFilter = $state('open');
+  let prDraftFilter: 'all' | 'ready' | 'draft' = $state('all');
+
+  // Filtered data computed from raw data
+  let filteredIssues = $derived.by(() => {
+    if (issueStateFilter === 'all') return issues;
+    return issues.filter(i => i.state === issueStateFilter);
+  });
+
+  let filteredPRs = $derived.by(() => {
+    let filtered = pullRequests;
+
+    // Filter by state
+    if (prStateFilter !== 'all') {
+      if (prStateFilter === 'merged') {
+        filtered = filtered.filter(pr => pr.merged_at !== null);
+      } else {
+        filtered = filtered.filter(pr => pr.state === prStateFilter && !pr.merged_at);
+      }
+    }
+
+    // Filter by draft status
+    if (prDraftFilter === 'ready') {
+      filtered = filtered.filter(pr => !pr.draft);
+    } else if (prDraftFilter === 'draft') {
+      filtered = filtered.filter(pr => pr.draft);
+    }
+
+    return filtered;
+  });
+
   // Track expanded releases (by release id)
   let expandedReleases: Set<number> = $state(new Set());
 
@@ -219,11 +256,33 @@
     {:else if error}
       <div class="error-state">{error}</div>
     {:else if section === 'issues'}
-      {#if issues.length === 0}
-        <div class="empty-state">No open issues</div>
+      <!-- Filter bar for issues -->
+      <div class="filter-bar">
+        <div class="filter-group">
+          <button
+            class="filter-btn"
+            class:active={issueStateFilter === 'open'}
+            onclick={() => issueStateFilter = 'open'}
+          >Open</button>
+          <button
+            class="filter-btn"
+            class:active={issueStateFilter === 'closed'}
+            onclick={() => issueStateFilter = 'closed'}
+          >Closed</button>
+          <button
+            class="filter-btn"
+            class:active={issueStateFilter === 'all'}
+            onclick={() => issueStateFilter = 'all'}
+          >All</button>
+        </div>
+        <span class="filter-count">{filteredIssues.length} of {issues.length}</span>
+      </div>
+
+      {#if filteredIssues.length === 0}
+        <div class="empty-state">No {issueStateFilter === 'all' ? '' : issueStateFilter} issues</div>
       {:else}
         <div class="item-list">
-          {#each issues as issue}
+          {#each filteredIssues as issue}
             <button class="item" onclick={() => handleItemClick(issue.html_url)}>
               <!-- Avatar -->
               <div class="item-avatar">
@@ -278,11 +337,55 @@
         </div>
       {/if}
     {:else if section === 'prs'}
-      {#if pullRequests.length === 0}
-        <div class="empty-state">No open pull requests</div>
+      <!-- Filter bar for PRs -->
+      <div class="filter-bar">
+        <div class="filter-group">
+          <button
+            class="filter-btn"
+            class:active={prStateFilter === 'open'}
+            onclick={() => prStateFilter = 'open'}
+          >Open</button>
+          <button
+            class="filter-btn"
+            class:active={prStateFilter === 'closed'}
+            onclick={() => prStateFilter = 'closed'}
+          >Closed</button>
+          <button
+            class="filter-btn"
+            class:active={prStateFilter === 'merged'}
+            onclick={() => prStateFilter = 'merged'}
+          >Merged</button>
+          <button
+            class="filter-btn"
+            class:active={prStateFilter === 'all'}
+            onclick={() => prStateFilter = 'all'}
+          >All</button>
+        </div>
+        <div class="filter-group">
+          <button
+            class="filter-btn small"
+            class:active={prDraftFilter === 'all'}
+            onclick={() => prDraftFilter = 'all'}
+          >All</button>
+          <button
+            class="filter-btn small"
+            class:active={prDraftFilter === 'ready'}
+            onclick={() => prDraftFilter = 'ready'}
+          >Ready</button>
+          <button
+            class="filter-btn small"
+            class:active={prDraftFilter === 'draft'}
+            onclick={() => prDraftFilter = 'draft'}
+          >Draft</button>
+        </div>
+        <span class="filter-count">{filteredPRs.length} of {pullRequests.length}</span>
+      </div>
+
+      {#if filteredPRs.length === 0}
+        <div class="empty-state">No matching pull requests</div>
       {:else}
         <div class="item-list">
-          {#each pullRequests as pr}
+          {#each filteredPRs as pr}
             <button class="item" onclick={() => handleItemClick(pr.html_url)}>
               <!-- Avatar -->
               <div class="item-avatar">
@@ -1296,6 +1399,60 @@
     border-radius: 10px;
     background: rgba(136, 87, 229, 0.2);
     color: #a371f7;
+  }
+
+  /* Filter bar styles */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+  }
+
+  .filter-group {
+    display: flex;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    padding: 2px;
+  }
+
+  .filter-btn {
+    padding: 4px 10px;
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .filter-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+  }
+
+  .filter-btn.active {
+    background: var(--accent);
+    color: white;
+  }
+
+  .filter-btn.small {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+
+  .filter-count {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--text-secondary);
+    opacity: 0.8;
   }
 
   @media (prefers-reduced-motion: reduce) {
