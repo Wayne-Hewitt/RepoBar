@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
   import { repoStore } from '$lib/stores/repos';
   import { settingsStore } from '$lib/stores/settings.svelte';
-  import { logout, getLaunchAtLogin, setLaunchAtLogin } from '$lib/api';
+  import { logout, getLaunchAtLogin, setLaunchAtLogin, getAuthInfo, setPatToken, clearPatToken, setGitHubHost, clearGitHubHost, validatePat } from '$lib/api';
   import { open } from '@tauri-apps/plugin-dialog';
+  import type { AuthInfo } from '$lib/types';
 
   interface Props {
     onClose: () => void;
@@ -16,7 +17,19 @@
   let launchAtLoginEnabled = $state(false);
   let isUpdatingStartup = $state(false);
 
-  // Load launch at login state on mount
+  // Authentication state
+  let authInfo = $state<AuthInfo | null>(null);
+  let patInput = $state('');
+  let patError = $state('');
+  let patSuccess = $state('');
+  let isValidatingPat = $state(false);
+  let isSavingPat = $state(false);
+  let githubHostInput = $state('');
+  let isSavingHost = $state(false);
+  let hostError = $state('');
+  let showPatInput = $state(false);
+
+  // Load launch at login state and auth info on mount
   onMount(async () => {
     try {
       launchAtLoginEnabled = await getLaunchAtLogin();
@@ -24,6 +37,16 @@
       settingsStore.updateSetting('startWithWindows', launchAtLoginEnabled);
     } catch (err) {
       console.error('Failed to get launch at login state:', err);
+    }
+
+    // Load auth info
+    try {
+      authInfo = await getAuthInfo();
+      if (authInfo.github_host && authInfo.github_host !== 'https://api.github.com') {
+        githubHostInput = authInfo.github_host.replace('/api/v3', '');
+      }
+    } catch (err) {
+      console.error('Failed to get auth info:', err);
     }
   });
 
@@ -137,6 +160,95 @@
       repoStore.refresh();
     }
   }
+
+  // Authentication handlers
+  async function handleValidatePat() {
+    if (!patInput.trim()) {
+      patError = 'Please enter a token';
+      return;
+    }
+
+    isValidatingPat = true;
+    patError = '';
+    patSuccess = '';
+
+    try {
+      const [username, scopes, missing] = await validatePat(patInput.trim());
+      if (missing.length > 0) {
+        patError = `Token is missing required scopes: ${missing.join(', ')}`;
+      } else {
+        patSuccess = `Valid token for user: ${username} (scopes: ${scopes.join(', ')})`;
+      }
+    } catch (err) {
+      patError = err instanceof Error ? err.message : 'Invalid token';
+    } finally {
+      isValidatingPat = false;
+    }
+  }
+
+  async function handleSavePat() {
+    if (!patInput.trim()) {
+      patError = 'Please enter a token';
+      return;
+    }
+
+    isSavingPat = true;
+    patError = '';
+    patSuccess = '';
+
+    try {
+      authInfo = await setPatToken(patInput.trim());
+      patSuccess = `Token saved for user: ${authInfo.username}`;
+      patInput = '';
+      showPatInput = false;
+      repoStore.refresh();
+    } catch (err) {
+      patError = err instanceof Error ? err.message : 'Failed to save token';
+    } finally {
+      isSavingPat = false;
+    }
+  }
+
+  async function handleClearPat() {
+    try {
+      await clearPatToken();
+      authInfo = await getAuthInfo();
+      patSuccess = '';
+      patError = '';
+      repoStore.refresh();
+    } catch (err) {
+      patError = err instanceof Error ? err.message : 'Failed to clear token';
+    }
+  }
+
+  async function handleSaveGitHubHost() {
+    if (!githubHostInput.trim()) {
+      hostError = 'Please enter a host URL';
+      return;
+    }
+
+    isSavingHost = true;
+    hostError = '';
+
+    try {
+      await setGitHubHost(githubHostInput.trim());
+      authInfo = await getAuthInfo();
+    } catch (err) {
+      hostError = err instanceof Error ? err.message : 'Failed to save host';
+    } finally {
+      isSavingHost = false;
+    }
+  }
+
+  async function handleResetGitHubHost() {
+    try {
+      await clearGitHubHost();
+      githubHostInput = '';
+      authInfo = await getAuthInfo();
+    } catch (err) {
+      hostError = err instanceof Error ? err.message : 'Failed to reset host';
+    }
+  }
 </script>
 
 <div class="settings-overlay">
@@ -184,6 +296,134 @@
               Log Out
             {/if}
           </button>
+        </div>
+      </section>
+
+      <!-- Authentication Section -->
+      <section class="settings-section">
+        <h3 class="section-title">Authentication</h3>
+        <div class="section-content">
+          <!-- Current Auth Method -->
+          <div class="auth-status">
+            <span class="auth-label">Current method:</span>
+            <span class="auth-method">
+              {#if authInfo?.method === 'pat'}
+                <span class="auth-badge pat">Personal Access Token</span>
+              {:else if authInfo?.method === 'gh_cli'}
+                <span class="auth-badge gh">GitHub CLI</span>
+              {:else}
+                <span class="auth-badge none">Not authenticated</span>
+              {/if}
+            </span>
+          </div>
+
+          {#if authInfo?.method === 'pat'}
+            <div class="pat-active">
+              <span class="pat-user">Authenticated as: <strong>{authInfo.username}</strong></span>
+              <button class="clear-pat-btn" onclick={handleClearPat}>
+                Remove Token
+              </button>
+            </div>
+          {:else}
+            <!-- PAT Input -->
+            <div class="pat-section">
+              {#if !showPatInput}
+                <button class="add-pat-btn" onclick={() => showPatInput = true}>
+                  <svg viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M6.5 1.75a.75.75 0 0 1 1.5 0V4h2.25a.75.75 0 0 1 0 1.5H8v2.25a.75.75 0 0 1-1.5 0V5.5H4.25a.75.75 0 0 1 0-1.5H6.5V1.75Z"/>
+                    <path d="M11.5 9.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+                  </svg>
+                  Add Personal Access Token
+                </button>
+                <p class="pat-hint">
+                  Use a PAT instead of GitHub CLI. Required scopes: <code>repo</code>, <code>read:org</code>
+                </p>
+              {:else}
+                <div class="pat-input-section">
+                  <label for="pat-input" class="pat-input-label">Personal Access Token</label>
+                  <div class="pat-input-row">
+                    <input
+                      id="pat-input"
+                      type="password"
+                      class="pat-input"
+                      bind:value={patInput}
+                      placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="pat-buttons">
+                    <button
+                      class="pat-validate-btn"
+                      onclick={handleValidatePat}
+                      disabled={isValidatingPat || !patInput.trim()}
+                    >
+                      {#if isValidatingPat}
+                        <span class="spinner small"></span>
+                      {:else}
+                        Validate
+                      {/if}
+                    </button>
+                    <button
+                      class="pat-save-btn"
+                      onclick={handleSavePat}
+                      disabled={isSavingPat || !patInput.trim()}
+                    >
+                      {#if isSavingPat}
+                        <span class="spinner small"></span>
+                      {:else}
+                        Save
+                      {/if}
+                    </button>
+                    <button class="pat-cancel-btn" onclick={() => { showPatInput = false; patInput = ''; patError = ''; patSuccess = ''; }}>
+                      Cancel
+                    </button>
+                  </div>
+                  {#if patError}
+                    <p class="pat-error">{patError}</p>
+                  {/if}
+                  {#if patSuccess}
+                    <p class="pat-success">{patSuccess}</p>
+                  {/if}
+                </div>
+              {/if}
+            </div>
+          {/if}
+
+          <!-- GitHub Enterprise Host -->
+          <div class="host-section">
+            <label for="github-host" class="host-label">GitHub Enterprise Host</label>
+            <div class="host-input-row">
+              <input
+                id="github-host"
+                type="text"
+                class="host-input"
+                bind:value={githubHostInput}
+                placeholder="https://github.mycompany.com"
+              />
+              <button
+                class="host-save-btn"
+                onclick={handleSaveGitHubHost}
+                disabled={isSavingHost || !githubHostInput.trim()}
+              >
+                {#if isSavingHost}
+                  <span class="spinner small"></span>
+                {:else}
+                  Save
+                {/if}
+              </button>
+              {#if authInfo?.github_host && authInfo.github_host !== 'https://api.github.com'}
+                <button class="host-reset-btn" onclick={handleResetGitHubHost}>
+                  Reset
+                </button>
+              {/if}
+            </div>
+            {#if hostError}
+              <p class="host-error">{hostError}</p>
+            {/if}
+            <p class="host-hint">
+              Leave empty for github.com. For Enterprise, enter your server URL.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -686,5 +926,284 @@
   .remove-dir-btn svg {
     width: 12px;
     height: 12px;
+  }
+
+  /* Authentication Section */
+  .auth-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+    padding-bottom: var(--space-md);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .auth-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .auth-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+
+  .auth-badge.pat {
+    background-color: rgba(34, 197, 94, 0.2);
+    color: var(--status-success);
+  }
+
+  .auth-badge.gh {
+    background-color: rgba(59, 130, 246, 0.2);
+    color: var(--accent);
+  }
+
+  .auth-badge.none {
+    background-color: rgba(239, 68, 68, 0.2);
+    color: var(--status-error);
+  }
+
+  .pat-active {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-md);
+    padding-bottom: var(--space-md);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .pat-user {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .pat-user strong {
+    color: var(--text-primary);
+  }
+
+  .clear-pat-btn {
+    font-size: 11px;
+    padding: 4px 8px;
+    background-color: rgba(239, 68, 68, 0.15);
+    color: var(--status-error);
+    border-radius: var(--radius-sm);
+  }
+
+  .clear-pat-btn:hover {
+    background-color: rgba(239, 68, 68, 0.25);
+  }
+
+  .pat-section {
+    margin-bottom: var(--space-md);
+    padding-bottom: var(--space-md);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .add-pat-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    background-color: rgba(59, 130, 246, 0.15);
+    color: var(--accent);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-sm);
+  }
+
+  .add-pat-btn:hover {
+    background-color: rgba(59, 130, 246, 0.25);
+  }
+
+  .add-pat-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .pat-hint {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .pat-hint code {
+    background-color: var(--bg-primary);
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 10px;
+  }
+
+  .pat-input-section {
+    background-color: var(--bg-primary);
+    padding: var(--space-md);
+    border-radius: var(--radius-sm);
+  }
+
+  .pat-input-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-sm);
+  }
+
+  .pat-input-row {
+    margin-bottom: var(--space-sm);
+  }
+
+  .pat-input {
+    width: 100%;
+    padding: var(--space-sm);
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: var(--radius-sm);
+  }
+
+  .pat-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .pat-buttons {
+    display: flex;
+    gap: var(--space-sm);
+  }
+
+  .pat-validate-btn,
+  .pat-save-btn,
+  .pat-cancel-btn {
+    padding: 6px 12px;
+    font-size: 11px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pat-validate-btn {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--text-primary);
+  }
+
+  .pat-validate-btn:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .pat-save-btn {
+    background-color: rgba(34, 197, 94, 0.2);
+    color: var(--status-success);
+  }
+
+  .pat-save-btn:hover:not(:disabled) {
+    background-color: rgba(34, 197, 94, 0.3);
+  }
+
+  .pat-cancel-btn {
+    background-color: transparent;
+    color: var(--text-secondary);
+  }
+
+  .pat-cancel-btn:hover {
+    color: var(--text-primary);
+  }
+
+  .pat-validate-btn:disabled,
+  .pat-save-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .pat-error {
+    font-size: 11px;
+    color: var(--status-error);
+    margin: var(--space-sm) 0 0 0;
+  }
+
+  .pat-success {
+    font-size: 11px;
+    color: var(--status-success);
+    margin: var(--space-sm) 0 0 0;
+  }
+
+  .host-section {
+    margin-top: var(--space-sm);
+  }
+
+  .host-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-sm);
+  }
+
+  .host-input-row {
+    display: flex;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-xs);
+  }
+
+  .host-input {
+    flex: 1;
+    padding: var(--space-sm);
+    font-size: 12px;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: var(--radius-sm);
+  }
+
+  .host-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .host-save-btn,
+  .host-reset-btn {
+    padding: 6px 12px;
+    font-size: 11px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .host-save-btn {
+    background-color: rgba(59, 130, 246, 0.15);
+    color: var(--accent);
+  }
+
+  .host-save-btn:hover:not(:disabled) {
+    background-color: rgba(59, 130, 246, 0.25);
+  }
+
+  .host-save-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .host-reset-btn {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+  }
+
+  .host-reset-btn:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: var(--text-primary);
+  }
+
+  .host-error {
+    font-size: 11px;
+    color: var(--status-error);
+    margin: var(--space-xs) 0;
+  }
+
+  .host-hint {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin: var(--space-xs) 0 0 0;
   }
 </style>

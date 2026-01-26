@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion } from './types';
+import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -298,4 +298,52 @@ export async function getLaunchAtLogin(): Promise<boolean> {
  */
 export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
   return invoke<void>('set_launch_at_login', { enabled });
+}
+
+// ============================================================================
+// Authentication API (Phase 12)
+// ============================================================================
+
+/**
+ * Get current authentication info
+ */
+export async function getAuthInfo(): Promise<AuthInfo> {
+  return invoke<AuthInfo>('get_auth_info');
+}
+
+/**
+ * Set Personal Access Token
+ * Returns updated auth info on success
+ */
+export async function setPatToken(token: string): Promise<AuthInfo> {
+  return invoke<AuthInfo>('set_pat_token', { token });
+}
+
+/**
+ * Clear Personal Access Token
+ */
+export async function clearPatToken(): Promise<void> {
+  return invoke<void>('clear_pat_token');
+}
+
+/**
+ * Validate a PAT without storing it
+ * Returns [username, scopes, missingScopes]
+ */
+export async function validatePat(token: string): Promise<[string, string[], string[]]> {
+  return invoke<[string, string[], string[]]>('validate_pat', { token });
+}
+
+/**
+ * Set custom GitHub host (for GitHub Enterprise)
+ */
+export async function setGitHubHost(host: string): Promise<void> {
+  return invoke<void>('set_github_host', { host });
+}
+
+/**
+ * Clear custom GitHub host (reset to default github.com)
+ */
+export async function clearGitHubHost(): Promise<void> {
+  return invoke<void>('clear_github_host');
 }

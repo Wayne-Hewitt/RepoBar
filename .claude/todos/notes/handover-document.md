@@ -141,6 +141,14 @@ tauri-app/
 - [x] Windows Registry integration (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
 - [x] Proper path quoting for paths with spaces
 
+### Authentication Improvements (Phase 12 - NEW)
+- [x] Personal Access Token (PAT) support as alternative to gh CLI
+- [x] PAT validation with scope checking (requires repo, read:org)
+- [x] Secure PAT storage via Windows Credential Manager (keyring crate)
+- [x] GitHub Enterprise support with custom host URL
+- [x] Auth method indicator in Settings (PAT/gh_cli/none badge)
+- [x] Direct HTTP requests via reqwest when using PAT (faster than gh CLI)
+
 ### Repository Management
 - [x] Pin repos to top
 - [x] Hide repos from list

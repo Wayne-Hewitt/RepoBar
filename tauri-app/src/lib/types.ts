@@ -52,6 +52,17 @@ export interface AuthStatus {
   source?: string;
 }
 
+// Authentication method enum
+export type AuthMethod = 'pat' | 'gh_cli' | 'none';
+
+// Detailed authentication info (Phase 12)
+export interface AuthInfo {
+  method: AuthMethod;
+  username?: string;
+  scopes: string[];
+  github_host: string;
+}
+
 export interface HealthStatus {
   cli_available: boolean;
   authenticated: boolean;

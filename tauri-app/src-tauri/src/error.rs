@@ -30,6 +30,9 @@ pub enum RepoBarError {
 
     /// System error (e.g., failed to open URL)
     SystemError { message: String },
+
+    /// Invalid input provided
+    InvalidInput { message: String },
 }
 
 impl std::fmt::Display for RepoBarError {
@@ -61,6 +64,9 @@ impl std::fmt::Display for RepoBarError {
             }
             RepoBarError::SystemError { message } => {
                 write!(f, "System error: {}", message)
+            }
+            RepoBarError::InvalidInput { message } => {
+                write!(f, "Invalid input: {}", message)
             }
         }
     }

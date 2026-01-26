@@ -1460,3 +1460,123 @@ pub fn set_launch_at_login(enabled: bool) -> Result<(), RepoBarError> {
         Ok(())
     }
 }
+
+// ============================================================================
+// Authentication Commands (Phase 12)
+// ============================================================================
+
+use crate::auth::{self, AuthInfo, AuthMethod};
+
+/// Get current authentication info
+#[tauri::command]
+pub async fn get_auth_info() -> Result<AuthInfo, RepoBarError> {
+    Ok(auth::get_auth_info().await)
+}
+
+/// Set Personal Access Token
+#[tauri::command]
+pub async fn set_pat_token(token: String) -> Result<AuthInfo, RepoBarError> {
+    // Validate empty input
+    if token.trim().is_empty() {
+        return Err(RepoBarError::InvalidInput {
+            message: "Token cannot be empty".to_string(),
+        });
+    }
+
+    // Validate the token first
+    let (username, scopes) = auth::validate_pat(&token).await
+        .map_err(|e| RepoBarError::AuthRequired { message: e })?;
+
+    // Check required scopes
+    let missing = auth::get_missing_scopes(&scopes);
+    if !missing.is_empty() {
+        return Err(RepoBarError::AuthRequired {
+            message: format!(
+                "Token is missing required scopes: {}. Please create a token with 'repo' and 'read:org' scopes.",
+                missing.join(", ")
+            ),
+        });
+    }
+
+    // Store the token
+    auth::store_pat(&token).await
+        .map_err(|e| RepoBarError::SystemError { message: e })?;
+
+    Ok(AuthInfo {
+        method: AuthMethod::Pat,
+        username: Some(username),
+        scopes,
+        github_host: auth::get_github_host().await,
+    })
+}
+
+/// Clear Personal Access Token
+#[tauri::command]
+pub async fn clear_pat_token() -> Result<(), RepoBarError> {
+    auth::clear_pat().await
+        .map_err(|e| RepoBarError::SystemError { message: e })?;
+    Ok(())
+}
+
+/// Set custom GitHub host (for GitHub Enterprise)
+#[tauri::command]
+pub async fn set_github_host(host: String) -> Result<(), RepoBarError> {
+    // Validate the host URL format using proper URL parsing
+    let parsed_url = url::Url::parse(&host)
+        .map_err(|e| RepoBarError::InvalidInput {
+            message: format!("Invalid URL: {}", e),
+        })?;
+
+    // Ensure it's http or https
+    if parsed_url.scheme() != "http" && parsed_url.scheme() != "https" {
+        return Err(RepoBarError::InvalidInput {
+            message: "Host must use http:// or https:// protocol".to_string(),
+        });
+    }
+
+    // Ensure there's a valid host
+    if parsed_url.host_str().is_none() {
+        return Err(RepoBarError::InvalidInput {
+            message: "Host URL must contain a valid hostname".to_string(),
+        });
+    }
+
+    // Normalize the host URL (remove trailing slash, ensure /api/v3 suffix for enterprise)
+    let normalized_host = host.trim_end_matches('/').to_string();
+    let api_host = if normalized_host.contains("api.github.com") {
+        normalized_host
+    } else if normalized_host.ends_with("/api/v3") {
+        normalized_host
+    } else {
+        format!("{}/api/v3", normalized_host)
+    };
+
+    auth::store_github_host(&api_host).await
+        .map_err(|e| RepoBarError::SystemError { message: e })?;
+    Ok(())
+}
+
+/// Clear custom GitHub host (reset to default)
+#[tauri::command]
+pub async fn clear_github_host() -> Result<(), RepoBarError> {
+    auth::clear_github_host().await
+        .map_err(|e| RepoBarError::SystemError { message: e })?;
+    Ok(())
+}
+
+/// Validate a PAT without storing it
+#[tauri::command]
+pub async fn validate_pat(token: String) -> Result<(String, Vec<String>, Vec<String>), RepoBarError> {
+    // Validate empty input
+    if token.trim().is_empty() {
+        return Err(RepoBarError::InvalidInput {
+            message: "Token cannot be empty".to_string(),
+        });
+    }
+
+    let (username, scopes) = auth::validate_pat(&token).await
+        .map_err(|e| RepoBarError::AuthRequired { message: e })?;
+
+    let missing = auth::get_missing_scopes(&scopes);
+    Ok((username, scopes, missing))
+}
