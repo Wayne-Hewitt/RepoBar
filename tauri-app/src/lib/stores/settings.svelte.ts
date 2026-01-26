@@ -7,6 +7,9 @@ export interface AppSettings {
   showPrivateRepos: boolean;
   showForkedRepos: boolean;
   startWithWindows: boolean;
+  // Local repo settings
+  enableLocalRepoScanning: boolean;
+  localProjectDirs: string[];
 }
 
 // Default settings
@@ -16,6 +19,9 @@ const defaultSettings: AppSettings = {
   showPrivateRepos: true,
   showForkedRepos: true,
   startWithWindows: false,
+  // Local repo settings
+  enableLocalRepoScanning: true,
+  localProjectDirs: [],
 };
 
 // Storage key
@@ -47,14 +53,14 @@ function createSettingsStore() {
 
   // Svelte 5 runes compatible store
   let settings = $state<AppSettings>(loadSettings());
-  let appVersion = $state<string>('1.8.0');
+  let appVersion = $state<string>('1.9.0');
 
   // Load app version from Tauri
   getVersion().then(v => {
     appVersion = v;
   }).catch(() => {
     // Fallback to hardcoded version
-    appVersion = '1.8.0';
+    appVersion = '1.9.0';
   });
 
   return {

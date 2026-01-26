@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -146,4 +146,57 @@ export async function getContributors(owner: string, repo: string, limit: number
  */
 export async function getUserActivity(username: string, limit: number = 20): Promise<ActivityEvent[]> {
   return invoke<ActivityEvent[]>('get_user_activity', { username, limit });
+}
+
+// ============================================================================
+// Local Repository API
+// ============================================================================
+
+/**
+ * Scan directories for local git repositories matching GitHub repos
+ */
+export async function scanLocalRepos(directories: string[], githubRepos: string[]): Promise<LocalRepoScanResult> {
+  return invoke<LocalRepoScanResult>('scan_local_repos', { directories, githubRepos });
+}
+
+/**
+ * Get status of a single local repository
+ */
+export async function getLocalRepoStatus(repoPath: string): Promise<LocalRepoStatus> {
+  return invoke<LocalRepoStatus>('get_local_repo_status', { repoPath });
+}
+
+/**
+ * Perform git fetch in a local repository
+ */
+export async function gitFetch(repoPath: string): Promise<string> {
+  return invoke<string>('git_fetch', { repoPath });
+}
+
+/**
+ * Perform git pull in a local repository
+ */
+export async function gitPull(repoPath: string): Promise<string> {
+  return invoke<string>('git_pull', { repoPath });
+}
+
+/**
+ * Perform git fetch and pull (sync) in a local repository
+ */
+export async function gitSync(repoPath: string): Promise<string> {
+  return invoke<string>('git_sync', { repoPath });
+}
+
+/**
+ * Open a path in the system file explorer
+ */
+export async function openInExplorer(path: string): Promise<void> {
+  return invoke<void>('open_in_explorer', { path });
+}
+
+/**
+ * Open a path in the terminal
+ */
+export async function openInTerminal(path: string): Promise<void> {
+  return invoke<void>('open_in_terminal', { path });
 }

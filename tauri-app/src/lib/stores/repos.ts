@@ -1,6 +1,6 @@
 import { writable, derived } from 'svelte/store';
-import type { Repository, User, RepoBarError, CIStatus, ContributionData, PRCounts } from '../types';
-import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions, getPRCounts } from '../api';
+import type { Repository, User, RepoBarError, CIStatus, ContributionData, PRCounts, LocalRepoStatus } from '../types';
+import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions, getPRCounts, scanLocalRepos } from '../api';
 
 // Settings storage key
 const SETTINGS_KEY = 'repobar_settings';
@@ -20,6 +20,8 @@ function getSettings() {
     sortBy: 'updated',
     showPrivateRepos: true,
     showForkedRepos: true,
+    enableLocalRepoScanning: true,
+    localProjectDirs: [],
   };
 }
 
@@ -34,6 +36,7 @@ interface RepoStoreState {
   ciStatuses: Record<number, CIStatus>;  // Map of repo_id -> CI status
   contributions: Record<number, ContributionData>;  // Map of repo_id -> contribution data
   prCounts: Record<number, PRCounts>;  // Map of repo_id -> PR counts
+  localRepoStatuses: Record<string, LocalRepoStatus>;  // Map of full_name -> local status
 }
 
 // Initial state
@@ -47,6 +50,7 @@ const initialState: RepoStoreState = {
   ciStatuses: {},
   contributions: {},
   prCounts: {},
+  localRepoStatuses: {},
 };
 
 // Create the store
@@ -122,6 +126,11 @@ function createRepoStore() {
         fetchCIStatuses(repos);
         fetchContributions(repos);
         fetchPRCounts(repos);
+
+        // Scan for local repos if enabled
+        if (settings.enableLocalRepoScanning && settings.localProjectDirs?.length > 0) {
+          fetchLocalRepoStatuses(repos, settings.localProjectDirs);
+        }
       } catch (err) {
         const error = err as RepoBarError;
 
@@ -182,6 +191,16 @@ function createRepoStore() {
       update(state => ({
         ...state,
         prCounts: { ...state.prCounts, [repoId]: data },
+      }));
+    },
+
+    /**
+     * Update local repo status for a repository (keyed by full_name)
+     */
+    setLocalRepoStatus(fullName: string, status: LocalRepoStatus): void {
+      update(state => ({
+        ...state,
+        localRepoStatuses: { ...state.localRepoStatuses, [fullName]: status },
       }));
     },
   };
@@ -246,6 +265,28 @@ async function fetchPRCounts(repos: Repository[]): Promise<void> {
         }
       })
     );
+  }
+}
+
+// Helper function to fetch local repo statuses
+async function fetchLocalRepoStatuses(repos: Repository[], directories: string[]): Promise<void> {
+  try {
+    // Get list of GitHub repo full names to match against
+    const githubRepos = repos.map(r => r.full_name);
+
+    // Scan directories for local repos
+    const result = await scanLocalRepos(directories, githubRepos);
+
+    // Update store with each found local repo status
+    for (const [fullName, status] of Object.entries(result.repos)) {
+      repoStore.setLocalRepoStatus(fullName, status);
+    }
+
+    if (result.errors.length > 0) {
+      console.debug('Local repo scan errors:', result.errors);
+    }
+  } catch (err) {
+    console.debug('Failed to scan local repos:', err);
   }
 }
 

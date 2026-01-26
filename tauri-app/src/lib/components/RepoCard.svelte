@@ -3,6 +3,7 @@
   import { repoStore } from '$lib/stores/repos';
   import { navigationStore } from '$lib/stores/navigation';
   import { openUrl } from '$lib/api';
+  import LocalRepoStatus from './LocalRepoStatus.svelte';
 
   interface Props {
     repo: Repository;
@@ -17,6 +18,9 @@
 
   // Get PR count from store (reactive)
   let openPRs = $derived($repoStore.prCounts[repo.id]?.open_prs || 0);
+
+  // Get local repo status from store (reactive, keyed by full_name)
+  let localStatus = $derived($repoStore.localRepoStatuses[repo.full_name]);
 
   // Format relative time
   function formatRelativeTime(dateString: string | undefined): string {
@@ -67,6 +71,11 @@
   // Extract just the repo name from full_name
   let repoName = $derived(repo.full_name.split('/')[1] || repo.full_name);
   let ownerName = $derived(repo.full_name.split('/')[0] || '');
+
+  // Refresh handler for local repo status
+  function handleLocalRefresh() {
+    repoStore.refresh();
+  }
 </script>
 
 <div
@@ -119,14 +128,18 @@
     </span>
   </div>
 
-  <!-- Branch status row -->
-  <div class="branch-row">
-    <svg class="branch-icon" viewBox="0 0 16 16" fill="currentColor">
-      <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
-    </svg>
-    <span class="branch-name">{repo.default_branch || 'main'}</span>
-    <span class="branch-status">Up to date</span>
-  </div>
+  <!-- Branch status row - show local status if available -->
+  {#if localStatus}
+    <LocalRepoStatus status={localStatus} onRefresh={handleLocalRefresh} />
+  {:else}
+    <div class="branch-row">
+      <svg class="branch-icon" viewBox="0 0 16 16" fill="currentColor">
+        <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
+      </svg>
+      <span class="branch-name">{repo.default_branch || 'main'}</span>
+      <span class="branch-status">Not cloned locally</span>
+    </div>
+  {/if}
 
   <!-- Activity row -->
   <div class="activity-row">

@@ -849,3 +849,200 @@ pub async fn get_user_activity(_app: AppHandle, username: String, limit: u32) ->
     #[cfg(not(target_os = "windows"))]
     Ok(vec![])
 }
+
+// ============================================================================
+// Local Repository Commands
+// ============================================================================
+
+use crate::local_repos::{self, LocalRepoScanResult, LocalRepoStatus};
+use std::path::Path;
+
+/// Scan directories for local git repositories and match to GitHub repos
+#[tauri::command]
+pub async fn scan_local_repos(
+    _app: AppHandle,
+    directories: Vec<String>,
+    github_repos: Vec<String>,
+) -> Result<LocalRepoScanResult, RepoBarError> {
+    // Run in blocking task since it does filesystem operations
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::scan_local_repos(&directories, &github_repos)
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to scan local repos: {}", e),
+    })?;
+
+    Ok(result)
+}
+
+/// Get status of a single local repository
+#[tauri::command]
+pub async fn get_local_repo_status(
+    _app: AppHandle,
+    repo_path: String,
+) -> Result<LocalRepoStatus, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::get_repo_status(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to get repo status: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git error: {}", e),
+    })
+}
+
+/// Perform git fetch in a local repository
+#[tauri::command]
+pub async fn git_fetch(_app: AppHandle, repo_path: String) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::git_fetch(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to run git fetch: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git fetch failed: {}", e),
+    })
+}
+
+/// Perform git pull in a local repository
+#[tauri::command]
+pub async fn git_pull(_app: AppHandle, repo_path: String) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::git_pull(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to run git pull: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git pull failed: {}", e),
+    })
+}
+
+/// Perform git fetch and pull (sync) in a local repository
+#[tauri::command]
+pub async fn git_sync(_app: AppHandle, repo_path: String) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::git_sync(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to run git sync: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git sync failed: {}", e),
+    })
+}
+
+/// Open a path in the system file explorer
+#[tauri::command]
+pub async fn open_in_explorer(_app: AppHandle, path: String) -> Result<(), RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::process::Command;
+        Command::new("explorer")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to open explorer: {}", e),
+            })?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        use std::process::Command;
+        Command::new("open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to open Finder: {}", e),
+            })?;
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        use std::process::Command;
+        Command::new("xdg-open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to open file manager: {}", e),
+            })?;
+    }
+
+    Ok(())
+}
+
+/// Open a path in the terminal
+#[tauri::command]
+pub async fn open_in_terminal(_app: AppHandle, path: String) -> Result<(), RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::process::Command;
+        // Try Windows Terminal first, fall back to cmd
+        let wt_result = Command::new("wt")
+            .args(["-d", &path])
+            .spawn();
+
+        if wt_result.is_err() {
+            // Fall back to cmd
+            Command::new("cmd")
+                .args(["/c", "start", "cmd", "/k", &format!("cd /d {}", path)])
+                .spawn()
+                .map_err(|e| RepoBarError::SystemError {
+                    message: format!("Failed to open terminal: {}", e),
+                })?;
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        use std::process::Command;
+        Command::new("open")
+            .args(["-a", "Terminal", &path])
+            .spawn()
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to open Terminal: {}", e),
+            })?;
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        use std::process::Command;
+        // Try common terminals
+        let terminals = ["gnome-terminal", "konsole", "xfce4-terminal", "xterm"];
+        let mut opened = false;
+
+        for term in terminals {
+            if Command::new(term)
+                .args(["--working-directory", &path])
+                .spawn()
+                .is_ok()
+            {
+                opened = true;
+                break;
+            }
+        }
+
+        if !opened {
+            return Err(RepoBarError::SystemError {
+                message: "No supported terminal found".to_string(),
+            });
+        }
+    }
+
+    Ok(())
+}

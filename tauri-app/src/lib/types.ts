@@ -251,3 +251,33 @@ export interface ActivityEvent {
   created_at?: string;
   public: boolean;
 }
+
+// Local repository types
+export type SyncState = 'synced' | 'ahead' | 'behind' | 'diverged' | 'dirty' | 'unknown';
+
+export interface DirtyCounts {
+  modified: number;
+  staged: number;
+  untracked: number;
+}
+
+export interface LocalRepoStatus {
+  path: string;
+  branch: string;
+  upstream_branch?: string;
+  sync_state: SyncState;
+  ahead: number;
+  behind: number;
+  sync_detail: string;
+  dirty_files: string[];
+  dirty_counts?: DirtyCounts;
+  is_clean: boolean;
+  github_remote?: string;
+  github_repo_name?: string;
+}
+
+export interface LocalRepoScanResult {
+  repos: Record<string, LocalRepoStatus>;
+  scanned_dirs: string[];
+  errors: string[];
+}

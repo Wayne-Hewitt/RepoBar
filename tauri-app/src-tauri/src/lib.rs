@@ -1,6 +1,7 @@
 mod cli;
 mod commands;
 mod error;
+mod local_repos;
 mod models;
 mod tray;
 
@@ -10,7 +11,12 @@ use tauri::{
     Emitter, Manager, WindowEvent, PhysicalPosition, PhysicalSize,
 };
 
-use commands::{check_auth, get_branches, get_ci_status, get_commits, get_contributions, get_contributors, get_issues, get_pr_counts, get_pull_requests, get_releases, get_repos, get_tags, get_user, get_user_activity, get_workflow_runs, health_check, logout, open_setup, open_url};
+use commands::{
+    check_auth, get_branches, get_ci_status, get_commits, get_contributions, get_contributors,
+    get_issues, get_local_repo_status, get_pr_counts, get_pull_requests, get_releases, get_repos,
+    get_tags, get_user, get_user_activity, get_workflow_runs, git_fetch, git_pull, git_sync,
+    health_check, logout, open_in_explorer, open_in_terminal, open_setup, open_url, scan_local_repos,
+};
 use tray::{get_tray_state, set_tray_state, TrayManager};
 
 /// Get the primary monitor's work area and taskbar position
@@ -95,6 +101,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // When a second instance is launched, show the existing window
             if let Some(window) = app.get_webview_window("main") {
@@ -200,7 +207,15 @@ pub fn run() {
             get_tags,
             get_branches,
             get_contributors,
-            get_user_activity
+            get_user_activity,
+            // Local repo commands
+            scan_local_repos,
+            get_local_repo_status,
+            git_fetch,
+            git_pull,
+            git_sync,
+            open_in_explorer,
+            open_in_terminal
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

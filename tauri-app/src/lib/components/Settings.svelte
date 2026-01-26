@@ -2,6 +2,7 @@
   import { repoStore } from '$lib/stores/repos';
   import { settingsStore } from '$lib/stores/settings.svelte';
   import { logout } from '$lib/api';
+  import { open } from '@tauri-apps/plugin-dialog';
 
   interface Props {
     onClose: () => void;
@@ -10,6 +11,7 @@
   let { onClose }: Props = $props();
 
   let isLoggingOut = $state(false);
+  let isAddingDirectory = $state(false);
 
   // Get settings from store
   let settings = $derived(settingsStore.settings);
@@ -61,6 +63,47 @@
     const target = event.target as HTMLInputElement;
     settingsStore.updateSetting('showForkedRepos', target.checked);
     repoStore.refresh();
+  }
+
+  function handleLocalScanningChange(event: Event) {
+    const target = event.target as HTMLInputElement;
+    settingsStore.updateSetting('enableLocalRepoScanning', target.checked);
+    if (target.checked && settings.localProjectDirs.length > 0) {
+      repoStore.refresh();
+    }
+  }
+
+  async function handleAddDirectory() {
+    isAddingDirectory = true;
+    try {
+      const selected = await open({
+        directory: true,
+        multiple: false,
+        title: 'Select Project Directory',
+      });
+
+      if (selected && typeof selected === 'string') {
+        // Avoid duplicates
+        if (!settings.localProjectDirs.includes(selected)) {
+          settingsStore.updateSetting('localProjectDirs', [...settings.localProjectDirs, selected]);
+          if (settings.enableLocalRepoScanning) {
+            repoStore.refresh();
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Failed to select directory:', err);
+    } finally {
+      isAddingDirectory = false;
+    }
+  }
+
+  function handleRemoveDirectory(dir: string) {
+    const newDirs = settings.localProjectDirs.filter(d => d !== dir);
+    settingsStore.updateSetting('localProjectDirs', newDirs);
+    if (settings.enableLocalRepoScanning) {
+      repoStore.refresh();
+    }
   }
 </script>
 
@@ -162,6 +205,69 @@
               Show forked repositories
             </label>
           </div>
+        </div>
+      </section>
+
+      <!-- Local Projects Section -->
+      <section class="settings-section">
+        <h3 class="section-title">Local Projects</h3>
+        <div class="section-content">
+          <div class="setting-row checkbox-row">
+            <label for="enable-local-scanning">
+              <input
+                type="checkbox"
+                id="enable-local-scanning"
+                checked={settings.enableLocalRepoScanning}
+                onchange={handleLocalScanningChange}
+              />
+              Detect local clones of your repositories
+            </label>
+          </div>
+
+          {#if settings.enableLocalRepoScanning}
+            <div class="directories-section">
+              <div class="directories-header">
+                <span class="directories-label">Directories to scan</span>
+                <button
+                  class="add-dir-btn"
+                  onclick={handleAddDirectory}
+                  disabled={isAddingDirectory}
+                >
+                  {#if isAddingDirectory}
+                    <span class="spinner small"></span>
+                  {:else}
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z"/>
+                    </svg>
+                    Add
+                  {/if}
+                </button>
+              </div>
+
+              {#if settings.localProjectDirs.length === 0}
+                <p class="no-dirs-message">
+                  No directories configured. Add a directory containing your local Git repositories.
+                </p>
+              {:else}
+                <ul class="directory-list">
+                  {#each settings.localProjectDirs as dir}
+                    <li class="directory-item">
+                      <span class="directory-path" title={dir}>{dir}</span>
+                      <button
+                        class="remove-dir-btn"
+                        onclick={() => handleRemoveDirectory(dir)}
+                        title="Remove directory"
+                      >
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
+                        </svg>
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+          {/if}
         </div>
       </section>
 
@@ -417,5 +523,112 @@
     width: 14px;
     height: 14px;
     border-width: 2px;
+  }
+
+  /* Local Projects Section */
+  .directories-section {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .directories-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-sm);
+  }
+
+  .directories-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .add-dir-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 11px;
+    background-color: rgba(59, 130, 246, 0.15);
+    color: var(--accent);
+    border-radius: var(--radius-sm);
+  }
+
+  .add-dir-btn:hover:not(:disabled) {
+    background-color: rgba(59, 130, 246, 0.25);
+  }
+
+  .add-dir-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .add-dir-btn svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .no-dirs-message {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0;
+    padding: var(--space-sm);
+    background-color: var(--bg-primary);
+    border-radius: var(--radius-sm);
+    text-align: center;
+  }
+
+  .directory-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .directory-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    background-color: var(--bg-primary);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-xs);
+  }
+
+  .directory-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .directory-path {
+    flex: 1;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .remove-dir-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    background-color: transparent;
+    color: var(--text-secondary);
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+  }
+
+  .remove-dir-btn:hover {
+    background-color: rgba(239, 68, 68, 0.15);
+    color: var(--status-error);
+  }
+
+  .remove-dir-btn svg {
+    width: 12px;
+    height: 12px;
   }
 </style>
