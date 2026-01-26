@@ -1,8 +1,8 @@
 # RepoBar Windows Port - Senior Developer Handover Document
 
 **Date:** 2026-01-26
-**Version:** 1.18.0
-**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-15, 17)
+**Version:** 1.19.0
+**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-17)
 
 ---
 
@@ -161,6 +161,13 @@ tauri-app/
 - [x] Parse markdown to extract version entries (version, date, changes)
 - [x] Display changelog section in repo detail with version entries
 - [x] "View Full Changelog" button links to GitHub
+
+### Advanced Filters (Phase 16 - NEW)
+- [x] Filter pills: All / Pinned / Local with badge counts
+- [x] Sort dropdown: Activity / Recently Pushed / Stars / Name
+- [x] Filter and sort settings persisted in localStorage
+- [x] Local filter disabled when no local repos detected
+- [x] Pinned repos stay at top when using "All" filter
 
 ### Repository Management
 - [x] Pin repos to top

@@ -24,10 +24,16 @@ export const DEFAULT_SECTIONS: SectionConfig[] = [
   { id: 'changelog', label: 'Changelog', visible: true },
 ];
 
+// Filter types for repository list (Phase 16)
+export type RepoFilter = 'all' | 'pinned' | 'local';
+
+// Sort options for repository list (Phase 16)
+export type SortOption = 'updated' | 'name' | 'stars' | 'pushed';
+
 // Settings types
 export interface AppSettings {
   repoLimit: number;
-  sortBy: 'updated' | 'name' | 'stars';
+  sortBy: SortOption;
   showPrivateRepos: boolean;
   showForkedRepos: boolean;
   startWithWindows: boolean;
@@ -40,6 +46,8 @@ export interface AppSettings {
   showHiddenRepos: boolean;  // Toggle to show/hide hidden repos in list
   // Menu customization (Phase 14)
   sectionOrder: SectionConfig[];
+  // Filter settings (Phase 16)
+  repoFilter: RepoFilter;
 }
 
 // Default settings
@@ -58,6 +66,8 @@ const defaultSettings: AppSettings = {
   showHiddenRepos: false,
   // Menu customization (Phase 14)
   sectionOrder: [...DEFAULT_SECTIONS],
+  // Filter settings (Phase 16)
+  repoFilter: 'all',
 };
 
 // Storage key

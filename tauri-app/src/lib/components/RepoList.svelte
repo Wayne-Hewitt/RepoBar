@@ -9,21 +9,66 @@
 
   let { selectedIndex = -1 }: Props = $props();
 
-  // Get filtered and sorted repos: pinned repos at top, hidden repos filtered out
+  // Get filtered and sorted repos based on settings
   let displayedRepos = $derived.by(() => {
     const settings = settingsStore.settings;
-    let repos = $repoStore.repos;
+    let repos = [...$repoStore.repos];
+    const localStatuses = $repoStore.localRepoStatuses;
 
     // Filter out hidden repos unless showHiddenRepos is enabled
     if (!settings.showHiddenRepos) {
       repos = repos.filter(r => !settings.hiddenRepos.includes(r.full_name));
     }
 
-    // Sort pinned repos to the top while preserving relative order
-    const pinned = repos.filter(r => settings.pinnedRepos.includes(r.full_name));
-    const unpinned = repos.filter(r => !settings.pinnedRepos.includes(r.full_name));
+    // Apply filter from Phase 16
+    if (settings.repoFilter === 'pinned') {
+      repos = repos.filter(r => settings.pinnedRepos.includes(r.full_name));
+    } else if (settings.repoFilter === 'local') {
+      repos = repos.filter(r => r.full_name in localStatuses);
+    }
 
-    return [...pinned, ...unpinned];
+    // Apply sorting
+    if (settings.sortBy === 'name') {
+      repos.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (settings.sortBy === 'stars') {
+      repos.sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0));
+    } else if (settings.sortBy === 'pushed') {
+      repos.sort((a, b) => {
+        const dateA = a.pushed_at ? new Date(a.pushed_at).getTime() : 0;
+        const dateB = b.pushed_at ? new Date(b.pushed_at).getTime() : 0;
+        return dateB - dateA;
+      });
+    }
+    // 'updated' uses the API default order
+
+    // Sort pinned repos to the top while preserving relative order (only in 'all' filter)
+    if (settings.repoFilter === 'all') {
+      const pinned = repos.filter(r => settings.pinnedRepos.includes(r.full_name));
+      const unpinned = repos.filter(r => !settings.pinnedRepos.includes(r.full_name));
+      return [...pinned, ...unpinned];
+    }
+
+    return repos;
+  });
+
+  // Empty state messages based on active filter
+  let emptyState = $derived.by(() => {
+    const filter = settingsStore.settings.repoFilter;
+    if (filter === 'pinned') {
+      return {
+        message: 'No pinned repositories',
+        detail: 'Right-click a repository and select "Pin" to add it here'
+      };
+    } else if (filter === 'local') {
+      return {
+        message: 'No local repositories found',
+        detail: 'Configure local project directories in Settings'
+      };
+    }
+    return {
+      message: 'No repositories found',
+      detail: 'Your repositories will appear here'
+    };
   });
 
   async function handleRetry() {
@@ -78,13 +123,13 @@
       </button>
     </div>
   {:else if displayedRepos.length === 0}
-    <!-- Empty state -->
+    <!-- Empty state with contextual message based on filter -->
     <div class="empty-state">
       <svg class="empty-icon" viewBox="0 0 16 16" fill="currentColor">
         <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.5 2.5 0 0 1 2 11.5v-9zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.49 2.49 0 0 1 4.5 9h8V1.5z"/>
       </svg>
-      <p class="empty-message">No repositories found</p>
-      <p class="empty-detail">Your repositories will appear here</p>
+      <p class="empty-message">{emptyState.message}</p>
+      <p class="empty-detail">{emptyState.detail}</p>
     </div>
   {:else}
     <!-- Repo list with optional loading overlay -->

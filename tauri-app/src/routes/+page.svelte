@@ -3,8 +3,10 @@
   import { listen, type UnlistenFn } from '@tauri-apps/api/event';
   import { repoStore } from '$lib/stores/repos';
   import { navigationStore } from '$lib/stores/navigation';
+  import { settingsStore } from '$lib/stores/settings.svelte';
   import { checkAuth, openUrl } from '$lib/api';
   import Header from '$lib/components/Header.svelte';
+  import FilterBar from '$lib/components/FilterBar.svelte';
   import RepoList from '$lib/components/RepoList.svelte';
   import Footer from '$lib/components/Footer.svelte';
   import Welcome from '$lib/components/Welcome.svelte';
@@ -56,6 +58,47 @@
     const totalCommits = contributions.reduce((sum, c) => sum + c.total_commits, 0);
 
     return { weeks, totalCommits };
+  });
+
+  // Filtered repos for keyboard navigation (must match RepoList filtering logic)
+  let filteredRepos = $derived.by(() => {
+    const settings = settingsStore.settings;
+    let repos = [...$repoStore.repos];
+    const localStatuses = $repoStore.localRepoStatuses;
+
+    // Filter out hidden repos unless showHiddenRepos is enabled
+    if (!settings.showHiddenRepos) {
+      repos = repos.filter(r => !settings.hiddenRepos.includes(r.full_name));
+    }
+
+    // Apply filter from Phase 16
+    if (settings.repoFilter === 'pinned') {
+      repos = repos.filter(r => settings.pinnedRepos.includes(r.full_name));
+    } else if (settings.repoFilter === 'local') {
+      repos = repos.filter(r => r.full_name in localStatuses);
+    }
+
+    // Apply sorting
+    if (settings.sortBy === 'name') {
+      repos.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (settings.sortBy === 'stars') {
+      repos.sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0));
+    } else if (settings.sortBy === 'pushed') {
+      repos.sort((a, b) => {
+        const dateA = a.pushed_at ? new Date(a.pushed_at).getTime() : 0;
+        const dateB = b.pushed_at ? new Date(b.pushed_at).getTime() : 0;
+        return dateB - dateA;
+      });
+    }
+
+    // Sort pinned repos to the top (only in 'all' filter)
+    if (settings.repoFilter === 'all') {
+      const pinned = repos.filter(r => settings.pinnedRepos.includes(r.full_name));
+      const unpinned = repos.filter(r => !settings.pinnedRepos.includes(r.full_name));
+      return [...pinned, ...unpinned];
+    }
+
+    return repos;
   });
 
   // Check auth and load data on mount
@@ -171,8 +214,8 @@
     // Only handle list navigation when on the list view
     if (currentView !== 'list') return;
 
-    const repos = $repoStore.repos;
-    const repoCount = repos.length;
+    // Use filtered repos for navigation (matches RepoList display)
+    const repoCount = filteredRepos.length;
 
     switch (event.key) {
       case 'ArrowDown':
@@ -194,7 +237,7 @@
       case 'Enter':
         event.preventDefault();
         if (selectedIndex >= 0 && selectedIndex < repoCount) {
-          navigationStore.openRepo(repos[selectedIndex]);
+          navigationStore.openRepo(filteredRepos[selectedIndex]);
         }
         break;
 
@@ -253,6 +296,7 @@
       <!-- List View -->
       <div class="view-panel" class:active={currentView === 'list'} class:hidden={currentView !== 'list'}>
         <Header />
+        <FilterBar />
         <ActivityFeed />
         {#if aggregatedContributions.weeks.length > 0}
           <div class="contribution-section">
@@ -273,8 +317,8 @@
         </div>
       {/if}
 
-      <!-- Section Views (Issues, PRs, Commits, CI Runs, Releases, Tags, Branches, Contributors, Discussions) -->
-      {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits' || currentView === 'ci-runs' || currentView === 'releases' || currentView === 'tags' || currentView === 'branches' || currentView === 'contributors' || currentView === 'discussions') && selectedRepo}
+      <!-- Section Views (Issues, PRs, Commits, CI Runs, Releases, Tags, Branches, Contributors, Discussions, Changelog) -->
+      {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits' || currentView === 'ci-runs' || currentView === 'releases' || currentView === 'tags' || currentView === 'branches' || currentView === 'contributors' || currentView === 'discussions' || currentView === 'changelog') && selectedRepo}
         <div class="view-panel slide-in">
           <SectionPanel repo={selectedRepo} section={currentView} />
         </div>
