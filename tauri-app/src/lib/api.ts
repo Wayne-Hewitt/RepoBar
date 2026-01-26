@@ -456,3 +456,30 @@ export async function approvePR(owner: string, repo: string, prNumber: number, b
 export async function requestChangesPR(owner: string, repo: string, prNumber: number, body: string): Promise<PRActionResult> {
   return invoke<PRActionResult>('request_changes_pr', { owner, repo, prNumber, body });
 }
+
+// ============================================================================
+// NOTIFICATION API (Phase 23)
+// ============================================================================
+
+import type { GitHubNotification, NotificationActionResult } from './types';
+
+/**
+ * Get GitHub notifications
+ */
+export async function getNotifications(all: boolean = false): Promise<GitHubNotification[]> {
+  return invoke<GitHubNotification[]>('get_notifications_simple', { all });
+}
+
+/**
+ * Mark a notification as read
+ */
+export async function markNotificationRead(notificationId: string): Promise<NotificationActionResult> {
+  return invoke<NotificationActionResult>('mark_notification_read', { notificationId });
+}
+
+/**
+ * Mark all notifications as read
+ */
+export async function markAllNotificationsRead(): Promise<NotificationActionResult> {
+  return invoke<NotificationActionResult>('mark_all_notifications_read');
+}

@@ -1,5 +1,12 @@
 <script lang="ts">
   import { repoStore, lastUpdatedText } from '$lib/stores/repos';
+  import NotificationBell from './NotificationBell.svelte';
+
+  interface Props {
+    onNotificationClick?: () => void;
+  }
+
+  let { onNotificationClick }: Props = $props();
 
   async function handleRefresh() {
     await repoStore.refresh();
@@ -23,6 +30,9 @@
   <div class="sync-info">
     {#if $lastUpdatedText}
       <span class="last-synced">{$lastUpdatedText}</span>
+    {/if}
+    {#if onNotificationClick}
+      <NotificationBell onclick={onNotificationClick} />
     {/if}
     <button
       class="refresh-btn"

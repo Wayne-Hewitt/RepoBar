@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{ActivityEvent, Assignee, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, GitHubIssueDetailResponse, GitHubPRDetailResponse, GitHubRelease, HealthStatus, Issue, IssueActionResult, IssueComment, IssueDetail, IssueLabel, PRActionResult, PRCheckRun, PRChecksSummary, PRComment, PRCounts, PRDetail, PRReview, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, UpdateInfo, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{ActivityEvent, Assignee, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, GitHubIssueDetailResponse, GitHubNotification, GitHubPRDetailResponse, GitHubRelease, HealthStatus, Issue, IssueActionResult, IssueComment, IssueDetail, IssueLabel, NotificationActionResult, PRActionResult, PRCheckRun, PRChecksSummary, PRComment, PRCounts, PRDetail, PRReview, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, UpdateInfo, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 // Windows: CREATE_NO_WINDOW flag to hide console windows
 #[cfg(windows)]
@@ -2467,4 +2467,115 @@ pub async fn request_changes_pr(
             message: format!("Failed to request changes: {}", e),
         }),
     }
+}
+
+// ============================================================================
+// NOTIFICATION COMMANDS
+// ============================================================================
+
+/// Get GitHub notifications
+#[tauri::command]
+pub async fn get_notifications_simple(all: bool) -> Result<Vec<GitHubNotification>, RepoBarError> {
+    let endpoint = if all {
+        "notifications?all=true&per_page=50"
+    } else {
+        "notifications?per_page=50"
+    };
+
+    let output = gh_command()
+        .args(["api", endpoint])
+        .output()
+        .await
+        .map_err(|e| RepoBarError::SystemError {
+            message: format!("Failed to run gh CLI: {}", e),
+        })?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(RepoBarError::SystemError {
+            message: format!("Failed to get notifications: {}", stderr),
+        });
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let notifications: Vec<GitHubNotification> = serde_json::from_str(&stdout)
+        .map_err(|e| RepoBarError::SystemError {
+            message: format!("Failed to parse notifications: {}", e),
+        })?;
+
+    Ok(notifications)
+}
+
+/// Validate notification ID (GitHub notification IDs are numeric)
+fn validate_notification_id(id: &str) -> Result<(), RepoBarError> {
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+        return Err(RepoBarError::InvalidInput {
+            message: "Invalid notification ID: must be numeric".to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Mark a notification as read
+#[tauri::command]
+pub async fn mark_notification_read(notification_id: String) -> Result<NotificationActionResult, RepoBarError> {
+    validate_notification_id(&notification_id)?;
+
+    let output = gh_command()
+        .args([
+            "api",
+            "-X", "PATCH",
+            &format!("notifications/threads/{}", notification_id),
+        ])
+        .output()
+        .await
+        .map_err(|e| RepoBarError::SystemError {
+            message: format!("Failed to run gh CLI: {}", e),
+        })?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Ok(NotificationActionResult {
+            success: false,
+            message: format!("Failed to mark notification as read: {}", stderr),
+        });
+    }
+
+    Ok(NotificationActionResult {
+        success: true,
+        message: "Notification marked as read".to_string(),
+    })
+}
+
+/// Mark all notifications as read
+#[tauri::command]
+pub async fn mark_all_notifications_read() -> Result<NotificationActionResult, RepoBarError> {
+    // GitHub API requires a PUT request to /notifications with last_read_at
+    let output = gh_command()
+        .args([
+            "api",
+            "-X", "PUT",
+            "notifications",
+            "-f", "read=true",
+        ])
+        .output()
+        .await
+        .map_err(|e| RepoBarError::SystemError {
+            message: format!("Failed to run gh CLI: {}", e),
+        })?;
+
+    // GitHub returns 202 Accepted or 205 Reset Content for this endpoint
+    // gh CLI considers these as success
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Ok(NotificationActionResult {
+            success: false,
+            message: format!("Failed to mark all notifications as read: {}", stderr),
+        });
+    }
+
+    Ok(NotificationActionResult {
+        success: true,
+        message: "All notifications marked as read".to_string(),
+    })
 }
