@@ -1,5 +1,6 @@
 <script lang="ts">
   import { repoStore } from '$lib/stores/repos';
+  import { settingsStore } from '$lib/stores/settings.svelte';
   import { logout } from '$lib/api';
 
   interface Props {
@@ -9,11 +10,10 @@
   let { onClose }: Props = $props();
 
   let isLoggingOut = $state(false);
-  let repoLimit = $state(20);
-  let sortBy = $state<'updated' | 'name' | 'stars'>('updated');
-  let startWithWindows = $state(false);
 
-  const APP_VERSION = '1.0.0';
+  // Get settings from store
+  let settings = $derived(settingsStore.settings);
+  let appVersion = $derived(settingsStore.appVersion);
 
   async function handleLogout() {
     isLoggingOut = true;
@@ -31,20 +31,36 @@
 
   function handleRepoLimitChange(event: Event) {
     const target = event.target as HTMLSelectElement;
-    repoLimit = parseInt(target.value, 10);
-    // TODO: Persist setting and trigger refresh
+    const newLimit = parseInt(target.value, 10);
+    settingsStore.updateSetting('repoLimit', newLimit);
+    // Trigger refresh with new limit
+    repoStore.refresh();
   }
 
   function handleSortChange(event: Event) {
     const target = event.target as HTMLSelectElement;
-    sortBy = target.value as 'updated' | 'name' | 'stars';
-    // TODO: Persist setting and trigger refresh
+    const newSort = target.value as 'updated' | 'name' | 'stars';
+    settingsStore.updateSetting('sortBy', newSort);
+    // Trigger refresh with new sort
+    repoStore.refresh();
   }
 
   function handleStartupChange(event: Event) {
     const target = event.target as HTMLInputElement;
-    startWithWindows = target.checked;
-    // TODO: Implement Windows startup registration
+    settingsStore.updateSetting('startWithWindows', target.checked);
+    // Note: Windows startup registration would require additional Rust command
+  }
+
+  function handlePrivateReposChange(event: Event) {
+    const target = event.target as HTMLInputElement;
+    settingsStore.updateSetting('showPrivateRepos', target.checked);
+    repoStore.refresh();
+  }
+
+  function handleForkedReposChange(event: Event) {
+    const target = event.target as HTMLInputElement;
+    settingsStore.updateSetting('showForkedRepos', target.checked);
+    repoStore.refresh();
   }
 </script>
 
@@ -102,7 +118,7 @@
         <div class="section-content">
           <div class="setting-row">
             <label for="repo-limit">Repositories to show</label>
-            <select id="repo-limit" value={repoLimit} onchange={handleRepoLimitChange}>
+            <select id="repo-limit" value={settings.repoLimit} onchange={handleRepoLimitChange}>
               <option value="10">10</option>
               <option value="20">20</option>
               <option value="50">50</option>
@@ -111,11 +127,40 @@
           </div>
           <div class="setting-row">
             <label for="sort-by">Sort by</label>
-            <select id="sort-by" value={sortBy} onchange={handleSortChange}>
+            <select id="sort-by" value={settings.sortBy} onchange={handleSortChange}>
               <option value="updated">Recently updated</option>
               <option value="name">Name</option>
               <option value="stars">Stars</option>
             </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Filter Section -->
+      <section class="settings-section">
+        <h3 class="section-title">Filters</h3>
+        <div class="section-content">
+          <div class="setting-row checkbox-row">
+            <label for="show-private">
+              <input
+                type="checkbox"
+                id="show-private"
+                checked={settings.showPrivateRepos}
+                onchange={handlePrivateReposChange}
+              />
+              Show private repositories
+            </label>
+          </div>
+          <div class="setting-row checkbox-row">
+            <label for="show-forked">
+              <input
+                type="checkbox"
+                id="show-forked"
+                checked={settings.showForkedRepos}
+                onchange={handleForkedReposChange}
+              />
+              Show forked repositories
+            </label>
           </div>
         </div>
       </section>
@@ -129,7 +174,7 @@
               <input
                 type="checkbox"
                 id="start-with-windows"
-                checked={startWithWindows}
+                checked={settings.startWithWindows}
                 onchange={handleStartupChange}
               />
               Start RepoBar with Windows
@@ -144,7 +189,7 @@
         <div class="section-content">
           <div class="about-row">
             <span>RepoBar for Windows</span>
-            <span class="version">v{APP_VERSION}</span>
+            <span class="version">v{appVersion}</span>
           </div>
           <p class="about-description">
             A Windows system tray app for managing your GitHub repositories.

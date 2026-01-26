@@ -2,6 +2,27 @@ import { writable, derived } from 'svelte/store';
 import type { Repository, User, RepoBarError, CIStatus, ContributionData, PRCounts } from '../types';
 import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions, getPRCounts } from '../api';
 
+// Settings storage key
+const SETTINGS_KEY = 'repobar_settings';
+
+// Get settings from localStorage
+function getSettings() {
+  try {
+    const stored = localStorage.getItem(SETTINGS_KEY);
+    if (stored) {
+      return JSON.parse(stored);
+    }
+  } catch {
+    // Ignore errors
+  }
+  return {
+    repoLimit: 20,
+    sortBy: 'updated',
+    showPrivateRepos: true,
+    showForkedRepos: true,
+  };
+}
+
 // Store state interface
 interface RepoStoreState {
   repos: Repository[];
@@ -38,7 +59,7 @@ function createRepoStore() {
     /**
      * Load repositories and user data
      */
-    async refresh(limit: number = 10): Promise<void> {
+    async refresh(): Promise<void> {
       update(state => ({ ...state, isLoading: true, error: null }));
       await setTrayState('syncing');
 
@@ -58,11 +79,32 @@ function createRepoStore() {
           return;
         }
 
+        // Get settings for limit and filtering
+        const settings = getSettings();
+        const limit = settings.repoLimit || 20;
+
         // Fetch repos and user in parallel
-        const [repos, user] = await Promise.all([
+        const [allRepos, user] = await Promise.all([
           getRepos(limit),
           getUser(),
         ]);
+
+        // Apply filters based on settings
+        let repos = allRepos;
+        if (!settings.showPrivateRepos) {
+          repos = repos.filter(r => !r.private);
+        }
+        if (!settings.showForkedRepos) {
+          repos = repos.filter(r => !r.fork);
+        }
+
+        // Apply sorting
+        if (settings.sortBy === 'name') {
+          repos = [...repos].sort((a, b) => a.name.localeCompare(b.name));
+        } else if (settings.sortBy === 'stars') {
+          repos = [...repos].sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0));
+        }
+        // 'updated' is the default from the API, no additional sorting needed
 
         update(state => ({
           ...state,
