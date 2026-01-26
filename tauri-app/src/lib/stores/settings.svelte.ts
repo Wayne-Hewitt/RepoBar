@@ -47,14 +47,14 @@ function createSettingsStore() {
 
   // Svelte 5 runes compatible store
   let settings = $state<AppSettings>(loadSettings());
-  let appVersion = $state<string>('1.7.0');
+  let appVersion = $state<string>('1.8.0');
 
   // Load app version from Tauri
   getVersion().then(v => {
     appVersion = v;
   }).catch(() => {
     // Fallback to hardcoded version
-    appVersion = '1.7.0';
+    appVersion = '1.8.0';
   });
 
   return {
