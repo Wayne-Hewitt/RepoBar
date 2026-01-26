@@ -13,14 +13,15 @@ use tauri::{
 };
 
 use commands::{
-    check_auth, check_for_updates, clear_github_host, clear_pat_token, create_branch, create_worktree,
-    get_auth_info, get_branches, get_changelog, get_ci_status, get_commits, get_contributions,
-    get_contributors, get_discussions, get_issues, get_launch_at_login, get_local_repo_status,
-    get_pr_counts, get_pull_requests, get_releases, get_repos, get_tags, get_traffic_stats, get_user,
-    get_user_activity, get_workflow_runs, git_fetch, git_pull, git_sync, hard_reset_upstream,
-    health_check, list_local_branches, list_worktrees, logout, open_in_explorer, open_in_terminal,
-    open_setup, open_url, rebase_upstream, remove_worktree, scan_local_repos, set_github_host,
-    set_launch_at_login, set_pat_token, switch_branch, validate_pat,
+    add_issue_comment, check_auth, check_for_updates, clear_github_host, clear_pat_token, close_issue,
+    create_branch, create_worktree, get_auth_info, get_branches, get_changelog, get_ci_status,
+    get_commits, get_contributions, get_contributors, get_discussions, get_issue_detail, get_issues,
+    get_launch_at_login, get_local_repo_status, get_pr_counts, get_pull_requests, get_releases,
+    get_repos, get_tags, get_traffic_stats, get_user, get_user_activity, get_workflow_runs, git_fetch,
+    git_pull, git_sync, hard_reset_upstream, health_check, list_local_branches, list_worktrees, logout,
+    open_in_explorer, open_in_terminal, open_setup, open_url, rebase_upstream, remove_worktree,
+    reopen_issue, scan_local_repos, set_github_host, set_launch_at_login, set_pat_token, switch_branch,
+    validate_pat,
 };
 use tray::{get_tray_state, set_tray_state, TrayManager};
 
@@ -247,7 +248,12 @@ pub fn run() {
             // Changelog command (Phase 15)
             get_changelog,
             // Update check command (Phase 18)
-            check_for_updates
+            check_for_updates,
+            // Issue detail commands (Phase 20)
+            get_issue_detail,
+            add_issue_comment,
+            close_issue,
+            reopen_issue
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

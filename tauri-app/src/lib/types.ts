@@ -370,3 +370,40 @@ export interface UpdateInfo {
   release_notes?: string;
   published_at?: string;
 }
+
+// Issue detail types (Phase 20)
+export interface IssueComment {
+  id: number;
+  body: string;
+  html_url: string;
+  created_at: string;
+  updated_at?: string;
+  user?: IssueUser;
+}
+
+export interface Assignee {
+  login: string;
+  avatar_url?: string;
+}
+
+export interface IssueDetail {
+  id: number;
+  number: number;
+  title: string;
+  body?: string;
+  state: string;
+  html_url: string;
+  created_at?: string;
+  updated_at?: string;
+  closed_at?: string;
+  user?: IssueUser;
+  labels: IssueLabel[];
+  assignees: Assignee[];
+  comments_count: number;
+  comments: IssueComment[];
+}
+
+export interface IssueActionResult {
+  success: boolean;
+  message: string;
+}

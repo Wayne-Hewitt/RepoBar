@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{ActivityEvent, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, GitHubRelease, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, UpdateInfo, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{ActivityEvent, Assignee, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, GitHubIssueDetailResponse, GitHubRelease, HealthStatus, Issue, IssueActionResult, IssueComment, IssueDetail, IssueLabel, PRCounts, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, UpdateInfo, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 // Windows: CREATE_NO_WINDOW flag to hide console windows
 #[cfg(windows)]
@@ -1912,4 +1912,173 @@ fn compare_versions(current: &str, latest: &str) -> bool {
     }
 
     false // Versions are equal
+}
+
+// ============================================================================
+// Issue Detail Commands (Phase 20)
+// ============================================================================
+
+/// Get full issue detail with comments
+#[tauri::command]
+pub async fn get_issue_detail(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    issue_number: i64,
+) -> Result<IssueDetail, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    // First get the issue detail
+    let issue: GitHubIssueDetailResponse = run_cli_json(
+        &app,
+        &[
+            "api",
+            &format!("repos/{}/{}/issues/{}", owner, repo, issue_number),
+        ],
+    )
+    .await?;
+
+    // Then get the comments
+    let comments: Vec<IssueComment> = run_cli_json(
+        &app,
+        &[
+            "api",
+            &format!("repos/{}/{}/issues/{}/comments", owner, repo, issue_number),
+            "--paginate",
+        ],
+    )
+    .await
+    .unwrap_or_default();
+
+    Ok(IssueDetail {
+        id: issue.id,
+        number: issue.number,
+        title: issue.title,
+        body: issue.body,
+        state: issue.state,
+        html_url: issue.html_url,
+        created_at: issue.created_at,
+        updated_at: issue.updated_at,
+        closed_at: issue.closed_at,
+        user: issue.user,
+        labels: issue.labels.unwrap_or_default(),
+        assignees: issue.assignees.unwrap_or_default(),
+        comments_count: issue.comments.unwrap_or(0),
+        comments,
+    })
+}
+
+/// Add a comment to an issue
+#[tauri::command]
+pub async fn add_issue_comment(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    issue_number: i64,
+    body: String,
+) -> Result<IssueActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    if body.trim().is_empty() {
+        return Err(RepoBarError::InvalidInput {
+            message: "Comment body cannot be empty".to_string(),
+        });
+    }
+
+    let result = run_cli(
+        &app,
+        &[
+            "issue",
+            "comment",
+            &issue_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+            "--body",
+            &body,
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(IssueActionResult {
+            success: true,
+            message: "Comment added successfully".to_string(),
+        }),
+        Err(e) => Ok(IssueActionResult {
+            success: false,
+            message: format!("Failed to add comment: {}", e),
+        }),
+    }
+}
+
+/// Close an issue
+#[tauri::command]
+pub async fn close_issue(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    issue_number: i64,
+) -> Result<IssueActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    let result = run_cli(
+        &app,
+        &[
+            "issue",
+            "close",
+            &issue_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(IssueActionResult {
+            success: true,
+            message: "Issue closed successfully".to_string(),
+        }),
+        Err(e) => Ok(IssueActionResult {
+            success: false,
+            message: format!("Failed to close issue: {}", e),
+        }),
+    }
+}
+
+/// Reopen an issue
+#[tauri::command]
+pub async fn reopen_issue(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    issue_number: i64,
+) -> Result<IssueActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    let result = run_cli(
+        &app,
+        &[
+            "issue",
+            "reopen",
+            &issue_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(IssueActionResult {
+            success: true,
+            message: "Issue reopened successfully".to_string(),
+        }),
+        Err(e) => Ok(IssueActionResult {
+            success: false,
+            message: format!("Failed to reopen issue: {}", e),
+        }),
+    }
 }

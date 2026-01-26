@@ -467,3 +467,69 @@ pub struct GitHubRelease {
     pub prerelease: bool,
     pub published_at: Option<String>,
 }
+
+// ============================================================================
+// Issue Detail Types (Phase 20)
+// ============================================================================
+
+/// Full issue detail with body and comments
+#[derive(Debug, Clone, Serialize)]
+pub struct IssueDetail {
+    pub id: i64,
+    pub number: i64,
+    pub title: String,
+    pub body: Option<String>,
+    pub state: String,
+    pub html_url: String,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub closed_at: Option<String>,
+    pub user: Option<IssueUser>,
+    pub labels: Vec<IssueLabel>,
+    pub assignees: Vec<Assignee>,
+    pub comments_count: i64,
+    pub comments: Vec<IssueComment>,
+}
+
+/// Issue comment
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IssueComment {
+    pub id: i64,
+    pub body: String,
+    pub html_url: String,
+    pub created_at: String,
+    pub updated_at: Option<String>,
+    pub user: Option<IssueUser>,
+}
+
+/// Issue assignee
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Assignee {
+    pub login: String,
+    pub avatar_url: Option<String>,
+}
+
+/// GitHub issue detail response (for deserialization)
+#[derive(Debug, Clone, Deserialize)]
+pub struct GitHubIssueDetailResponse {
+    pub id: i64,
+    pub number: i64,
+    pub title: String,
+    pub body: Option<String>,
+    pub state: String,
+    pub html_url: String,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub closed_at: Option<String>,
+    pub user: Option<IssueUser>,
+    pub labels: Option<Vec<IssueLabel>>,
+    pub assignees: Option<Vec<Assignee>>,
+    pub comments: Option<i64>,
+}
+
+/// Result of an issue action (comment, close, reopen)
+#[derive(Debug, Clone, Serialize)]
+pub struct IssueActionResult {
+    pub success: bool,
+    pub message: String,
+}

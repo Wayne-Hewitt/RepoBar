@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion, ChangelogInfo, UpdateInfo } from './types';
+import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion, ChangelogInfo, UpdateInfo, IssueDetail, IssueActionResult } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -370,4 +370,36 @@ export async function getChangelog(owner: string, repo: string): Promise<Changel
  */
 export async function checkForUpdates(): Promise<UpdateInfo> {
   return invoke<UpdateInfo>('check_for_updates');
+}
+
+// ============================================================================
+// Issue Detail API (Phase 20)
+// ============================================================================
+
+/**
+ * Get detailed issue information including comments
+ */
+export async function getIssueDetail(owner: string, repo: string, issueNumber: number): Promise<IssueDetail> {
+  return invoke<IssueDetail>('get_issue_detail', { owner, repo, issueNumber });
+}
+
+/**
+ * Add a comment to an issue
+ */
+export async function addIssueComment(owner: string, repo: string, issueNumber: number, body: string): Promise<IssueActionResult> {
+  return invoke<IssueActionResult>('add_issue_comment', { owner, repo, issueNumber, body });
+}
+
+/**
+ * Close an issue
+ */
+export async function closeIssue(owner: string, repo: string, issueNumber: number): Promise<IssueActionResult> {
+  return invoke<IssueActionResult>('close_issue', { owner, repo, issueNumber });
+}
+
+/**
+ * Reopen a closed issue
+ */
+export async function reopenIssue(owner: string, repo: string, issueNumber: number): Promise<IssueActionResult> {
+  return invoke<IssueActionResult>('reopen_issue', { owner, repo, issueNumber });
 }

@@ -177,15 +177,26 @@ tauri-app/
 - [x] Download link to GitHub releases for manual install
 - [x] Semantic version comparison (major.minor.patch)
 
+### Issue Detail View (Phase 20 - NEW)
+- [x] Dedicated issue detail panel with full issue data
+- [x] Display issue title, state (open/closed), body, labels, assignees
+- [x] Show comments with author avatars and timestamps
+- [x] Close/Reopen issue actions via `gh issue close/reopen`
+- [x] Add comment functionality via `gh issue comment`
+- [x] Third-level navigation (list -> issues -> issue detail)
+- [x] Keyboard navigation (Escape/Backspace to go back)
+- [x] Open on GitHub button
+
 ---
 
 ## macOS Feature Parity Status
 
 **All core parity features (Phases 12-18) are COMPLETE.**
+**Phase 20 (Issue Detail View) is COMPLETE.**
 
-Remaining phases (19-23) are either low priority or enhancement features beyond macOS:
+Remaining phases are either low priority or enhancement features beyond macOS:
 - Phase 19 (Low): CLI Tool - standalone binary
-- Phase 20-21 (Enhancement): Issue/PR Detail Views with actions
+- Phase 21 (Enhancement): PR Detail View with merge actions
 - Phase 22 (Enhancement): Quick Actions Bar
 - Phase 23 (Enhancement): System Notifications
 

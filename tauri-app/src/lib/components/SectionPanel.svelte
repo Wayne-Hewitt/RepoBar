@@ -150,6 +150,10 @@
     }
   }
 
+  function handleIssueClick(issue: Issue) {
+    navigationStore.openIssueDetail(issue);
+  }
+
   async function handleViewAll() {
     const sectionPaths: Record<SectionType, string> = {
       issues: 'issues',
@@ -290,7 +294,7 @@
       {:else}
         <div class="item-list">
           {#each filteredIssues as issue}
-            <button class="item" onclick={() => handleItemClick(issue.html_url)}>
+            <button class="item" onclick={() => handleIssueClick(issue)}>
               <!-- Avatar -->
               <div class="item-avatar">
                 {#if issue.user?.avatar_url}

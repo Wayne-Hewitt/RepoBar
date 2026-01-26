@@ -14,6 +14,7 @@
   import ContributionGraph from '$lib/components/ContributionGraph.svelte';
   import RepoDetailPanel from '$lib/components/RepoDetailPanel.svelte';
   import SectionPanel from '$lib/components/SectionPanel.svelte';
+  import IssueDetailPanel from '$lib/components/IssueDetailPanel.svelte';
   import ActivityFeed from '$lib/components/ActivityFeed.svelte';
   import KeyboardHelp from '$lib/components/KeyboardHelp.svelte';
   import type { WeeklyCommitActivity } from '$lib/types';
@@ -29,6 +30,7 @@
   // Get current navigation state
   let currentView = $derived($navigationStore.currentView);
   let selectedRepo = $derived($navigationStore.selectedRepo);
+  let selectedIssue = $derived($navigationStore.selectedIssue);
 
   // Aggregate contribution data from all repos
   let aggregatedContributions = $derived.by(() => {
@@ -321,6 +323,13 @@
       {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits' || currentView === 'ci-runs' || currentView === 'releases' || currentView === 'tags' || currentView === 'branches' || currentView === 'contributors' || currentView === 'discussions' || currentView === 'changelog') && selectedRepo}
         <div class="view-panel slide-in">
           <SectionPanel repo={selectedRepo} section={currentView} />
+        </div>
+      {/if}
+
+      <!-- Issue Detail View (Phase 20) -->
+      {#if currentView === 'issue-detail' && selectedRepo && selectedIssue}
+        <div class="view-panel slide-in">
+          <IssueDetailPanel repo={selectedRepo} issue={selectedIssue} />
         </div>
       {/if}
     </div>
