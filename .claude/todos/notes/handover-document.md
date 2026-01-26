@@ -1,8 +1,8 @@
 # RepoBar Windows Port - Senior Developer Handover Document
 
 **Date:** 2026-01-26
-**Version:** 1.15.0
-**Status:** Feature Parity Complete (Phases 1-11)
+**Version:** 1.17.0
+**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 13, 17)
 
 ---
 
@@ -98,7 +98,7 @@ tauri-app/
 
 ---
 
-## Implemented Features (v1.15.0)
+## Implemented Features (v1.17.0)
 
 ### Core Features
 - [x] GitHub authentication via `gh auth status`
@@ -125,6 +125,21 @@ tauri-app/
 - [x] Current branch display
 - [x] Dirty files list
 - [x] Quick actions: Sync, Fetch, Open Terminal, Open Explorer
+
+### Advanced Git Operations (Phase 13 - NEW)
+- [x] List local branches (`list_local_branches`)
+- [x] Switch branches (`switch_branch`)
+- [x] Create new branches (`create_branch`)
+- [x] Rebase onto upstream with conflict detection (`rebase_upstream`)
+- [x] Hard reset to upstream with confirmation dialog (`hard_reset_upstream`)
+- [x] Git worktree support (list, create, remove)
+- [x] Operation-in-progress detection (rebase, merge, cherry-pick)
+- [x] Auto-abort on rebase conflicts with user-friendly error messages
+
+### System Integration (Phase 17 - NEW)
+- [x] Launch at Login toggle in Settings
+- [x] Windows Registry integration (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
+- [x] Proper path quoting for paths with spaces
 
 ### Repository Management
 - [x] Pin repos to top

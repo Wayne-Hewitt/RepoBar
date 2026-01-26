@@ -422,6 +422,218 @@ pub fn git_sync(repo_path: &Path) -> Result<String, String> {
     git_pull(repo_path)
 }
 
+// ============================================================================
+// Advanced Git Operations (Phase 13)
+// ============================================================================
+
+/// Information about a local branch
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalBranch {
+    /// Branch name
+    pub name: String,
+    /// Whether this is the current branch
+    pub is_current: bool,
+    /// Upstream tracking branch (if any)
+    pub upstream: Option<String>,
+    /// Last commit message (abbreviated)
+    pub last_commit: Option<String>,
+}
+
+/// Information about a git worktree
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Worktree {
+    /// Worktree path
+    pub path: String,
+    /// Branch checked out in this worktree
+    pub branch: Option<String>,
+    /// Whether this is the main worktree
+    pub is_main: bool,
+    /// HEAD commit SHA
+    pub head: Option<String>,
+}
+
+/// List all local branches
+pub fn list_branches(repo_path: &Path) -> Result<Vec<LocalBranch>, String> {
+    // Get branch list with more info
+    let output = run_git_command(
+        repo_path,
+        &["branch", "-vv", "--format=%(if)%(HEAD)%(then)*%(else) %(end)%(refname:short)|%(upstream:short)|%(subject)"],
+    )?;
+
+    let mut branches = Vec::new();
+
+    for line in output.lines() {
+        let is_current = line.starts_with('*');
+        let line = line.trim_start_matches('*').trim_start_matches(' ');
+
+        let parts: Vec<&str> = line.splitn(3, '|').collect();
+        if parts.is_empty() {
+            continue;
+        }
+
+        let name = parts[0].trim().to_string();
+        let upstream = parts.get(1).and_then(|s| {
+            let s = s.trim();
+            if s.is_empty() { None } else { Some(s.to_string()) }
+        });
+        let last_commit = parts.get(2).map(|s| {
+            let s = s.trim();
+            if s.len() > 50 {
+                format!("{}...", &s[..47])
+            } else {
+                s.to_string()
+            }
+        });
+
+        branches.push(LocalBranch {
+            name,
+            is_current,
+            upstream,
+            last_commit,
+        });
+    }
+
+    Ok(branches)
+}
+
+/// Switch to a different branch
+pub fn switch_branch(repo_path: &Path, branch_name: &str) -> Result<String, String> {
+    run_git_command(repo_path, &["checkout", branch_name])
+}
+
+/// Create a new branch and optionally switch to it
+pub fn create_branch(repo_path: &Path, branch_name: &str, switch_to: bool) -> Result<String, String> {
+    if switch_to {
+        run_git_command(repo_path, &["checkout", "-b", branch_name])
+    } else {
+        run_git_command(repo_path, &["branch", branch_name])
+    }
+}
+
+/// Check if a git operation (rebase, merge, cherry-pick) is in progress
+fn is_operation_in_progress(repo_path: &Path) -> Option<&'static str> {
+    let git_dir = repo_path.join(".git");
+
+    if git_dir.join("rebase-merge").exists() || git_dir.join("rebase-apply").exists() {
+        return Some("A rebase is already in progress. Complete or abort it first (git rebase --abort).");
+    }
+    if git_dir.join("MERGE_HEAD").exists() {
+        return Some("A merge is already in progress. Complete or abort it first (git merge --abort).");
+    }
+    if git_dir.join("CHERRY_PICK_HEAD").exists() {
+        return Some("A cherry-pick is already in progress. Complete or abort it first (git cherry-pick --abort).");
+    }
+
+    None
+}
+
+/// Rebase current branch onto upstream
+pub fn rebase_upstream(repo_path: &Path) -> Result<String, String> {
+    // Check for existing operations
+    if let Some(msg) = is_operation_in_progress(repo_path) {
+        return Err(msg.to_string());
+    }
+
+    // Check for uncommitted changes
+    let (dirty_files, _) = get_dirty_files(repo_path);
+    if !dirty_files.is_empty() {
+        return Err("Cannot rebase with uncommitted changes. Commit or stash your changes first.".to_string());
+    }
+
+    // First fetch to ensure we have latest
+    git_fetch(repo_path)?;
+
+    // Get the upstream branch
+    let upstream = get_upstream_branch(repo_path)
+        .ok_or_else(|| "No upstream branch configured".to_string())?;
+
+    // Rebase onto upstream
+    let result = run_git_command(repo_path, &["rebase", &upstream]);
+
+    // Check if rebase resulted in conflicts
+    if result.is_err() && is_operation_in_progress(repo_path).is_some() {
+        // Abort the failed rebase to leave repo in clean state
+        let _ = run_git_command(repo_path, &["rebase", "--abort"]);
+        return Err("Rebase failed due to conflicts. The rebase has been aborted. Resolve conflicts manually using your terminal.".to_string());
+    }
+
+    result
+}
+
+/// Hard reset to upstream (destructive - loses local changes)
+pub fn hard_reset_upstream(repo_path: &Path) -> Result<String, String> {
+    // First fetch to ensure we have latest
+    git_fetch(repo_path)?;
+
+    // Get the upstream branch
+    let upstream = get_upstream_branch(repo_path)
+        .ok_or_else(|| "No upstream branch configured".to_string())?;
+
+    // Hard reset to upstream
+    run_git_command(repo_path, &["reset", "--hard", &upstream])
+}
+
+/// List all worktrees
+pub fn list_worktrees(repo_path: &Path) -> Result<Vec<Worktree>, String> {
+    let output = run_git_command(repo_path, &["worktree", "list", "--porcelain"])?;
+
+    let mut worktrees = Vec::new();
+    let mut current_worktree: Option<Worktree> = None;
+    let mut is_first = true;
+
+    for line in output.lines() {
+        if line.starts_with("worktree ") {
+            // Save previous worktree
+            if let Some(wt) = current_worktree.take() {
+                worktrees.push(wt);
+            }
+            // Start new worktree - first one is the main worktree
+            current_worktree = Some(Worktree {
+                path: line.strip_prefix("worktree ").unwrap_or("").to_string(),
+                branch: None,
+                is_main: is_first,
+                head: None,
+            });
+            is_first = false;
+        } else if let Some(ref mut wt) = current_worktree {
+            if line.starts_with("HEAD ") {
+                wt.head = Some(line.strip_prefix("HEAD ").unwrap_or("").to_string());
+            } else if line.starts_with("branch ") {
+                let branch = line.strip_prefix("branch refs/heads/").unwrap_or(
+                    line.strip_prefix("branch ").unwrap_or("")
+                );
+                wt.branch = Some(branch.to_string());
+            }
+            // Note: "bare" line indicates a bare repository - we just ignore it
+        }
+    }
+
+    // Don't forget the last one
+    if let Some(wt) = current_worktree {
+        worktrees.push(wt);
+    }
+
+    Ok(worktrees)
+}
+
+/// Create a new worktree
+pub fn create_worktree(repo_path: &Path, worktree_path: &str, branch_name: &str, create_branch: bool) -> Result<String, String> {
+    if create_branch {
+        run_git_command(repo_path, &["worktree", "add", "-b", branch_name, worktree_path])
+    } else {
+        run_git_command(repo_path, &["worktree", "add", worktree_path, branch_name])
+    }
+}
+
+/// Remove a worktree
+pub fn remove_worktree(repo_path: &Path, worktree_path: &str, force: bool) -> Result<String, String> {
+    if force {
+        run_git_command(repo_path, &["worktree", "remove", "--force", worktree_path])
+    } else {
+        run_git_command(repo_path, &["worktree", "remove", worktree_path])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

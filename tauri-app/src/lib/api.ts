@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, TrafficStats, Discussion } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -215,6 +215,71 @@ export async function openInExplorer(path: string): Promise<void> {
  */
 export async function openInTerminal(path: string): Promise<void> {
   return invoke<void>('open_in_terminal', { path });
+}
+
+// ============================================================================
+// Advanced Git Operations API (Phase 13)
+// ============================================================================
+
+/**
+ * List all local branches in a repository
+ */
+export async function listLocalBranches(repoPath: string): Promise<LocalBranch[]> {
+  return invoke<LocalBranch[]>('list_local_branches', { repoPath });
+}
+
+/**
+ * Switch to a different branch
+ */
+export async function switchBranch(repoPath: string, branchName: string): Promise<string> {
+  return invoke<string>('switch_branch', { repoPath, branchName });
+}
+
+/**
+ * Create a new branch
+ */
+export async function createBranch(repoPath: string, branchName: string, switchTo: boolean = true): Promise<string> {
+  return invoke<string>('create_branch', { repoPath, branchName, switchTo });
+}
+
+/**
+ * Rebase current branch onto upstream
+ */
+export async function rebaseUpstream(repoPath: string): Promise<string> {
+  return invoke<string>('rebase_upstream', { repoPath });
+}
+
+/**
+ * Hard reset to upstream (destructive - loses local changes)
+ */
+export async function hardResetUpstream(repoPath: string): Promise<string> {
+  return invoke<string>('hard_reset_upstream', { repoPath });
+}
+
+/**
+ * List all worktrees in a repository
+ */
+export async function listWorktrees(repoPath: string): Promise<Worktree[]> {
+  return invoke<Worktree[]>('list_worktrees', { repoPath });
+}
+
+/**
+ * Create a new worktree
+ */
+export async function createWorktree(
+  repoPath: string,
+  worktreePath: string,
+  branchName: string,
+  createNewBranch: boolean = false
+): Promise<string> {
+  return invoke<string>('create_worktree', { repoPath, worktreePath, branchName, createNewBranch });
+}
+
+/**
+ * Remove a worktree
+ */
+export async function removeWorktree(repoPath: string, worktreePath: string, force: boolean = false): Promise<string> {
+  return invoke<string>('remove_worktree', { repoPath, worktreePath, force });
 }
 
 // ============================================================================

@@ -947,6 +947,159 @@ pub async fn git_sync(_app: AppHandle, repo_path: String) -> Result<String, Repo
     })
 }
 
+// ============================================================================
+// Advanced Git Operations (Phase 13)
+// ============================================================================
+
+use crate::local_repos::{LocalBranch, Worktree};
+
+/// List all local branches in a repository
+#[tauri::command]
+pub async fn list_local_branches(_app: AppHandle, repo_path: String) -> Result<Vec<LocalBranch>, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::list_branches(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to list branches: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git error: {}", e),
+    })
+}
+
+/// Switch to a different branch
+#[tauri::command]
+pub async fn switch_branch(_app: AppHandle, repo_path: String, branch_name: String) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let branch = branch_name.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::switch_branch(Path::new(&path), &branch)
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to switch branch: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git checkout failed: {}", e),
+    })
+}
+
+/// Create a new branch
+#[tauri::command]
+pub async fn create_branch(_app: AppHandle, repo_path: String, branch_name: String, switch_to: bool) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let branch = branch_name.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::create_branch(Path::new(&path), &branch, switch_to)
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to create branch: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git branch creation failed: {}", e),
+    })
+}
+
+/// Rebase current branch onto upstream
+#[tauri::command]
+pub async fn rebase_upstream(_app: AppHandle, repo_path: String) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::rebase_upstream(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to rebase: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git rebase failed: {}", e),
+    })
+}
+
+/// Hard reset to upstream (destructive operation)
+#[tauri::command]
+pub async fn hard_reset_upstream(_app: AppHandle, repo_path: String) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::hard_reset_upstream(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to reset: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git reset failed: {}", e),
+    })
+}
+
+/// List all worktrees
+#[tauri::command]
+pub async fn list_worktrees(_app: AppHandle, repo_path: String) -> Result<Vec<Worktree>, RepoBarError> {
+    let path = repo_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::list_worktrees(Path::new(&path))
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to list worktrees: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git error: {}", e),
+    })
+}
+
+/// Create a new worktree
+#[tauri::command]
+pub async fn create_worktree(
+    _app: AppHandle,
+    repo_path: String,
+    worktree_path: String,
+    branch_name: String,
+    create_new_branch: bool,
+) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let wt_path = worktree_path.clone();
+    let branch = branch_name.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::create_worktree(Path::new(&path), &wt_path, &branch, create_new_branch)
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to create worktree: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git worktree creation failed: {}", e),
+    })
+}
+
+/// Remove a worktree
+#[tauri::command]
+pub async fn remove_worktree(_app: AppHandle, repo_path: String, worktree_path: String, force: bool) -> Result<String, RepoBarError> {
+    let path = repo_path.clone();
+    let wt_path = worktree_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        local_repos::remove_worktree(Path::new(&path), &wt_path, force)
+    })
+    .await
+    .map_err(|e| RepoBarError::SystemError {
+        message: format!("Failed to remove worktree: {}", e),
+    })?;
+
+    result.map_err(|e| RepoBarError::SystemError {
+        message: format!("Git worktree removal failed: {}", e),
+    })
+}
+
 /// Open a path in the system file explorer
 #[tauri::command]
 pub async fn open_in_explorer(_app: AppHandle, path: String) -> Result<(), RepoBarError> {

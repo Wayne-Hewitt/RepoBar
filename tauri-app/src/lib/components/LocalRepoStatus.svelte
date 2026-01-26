@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { LocalRepoStatus, SyncState } from '$lib/types';
-  import { gitSync, gitFetch, openInExplorer, openInTerminal } from '$lib/api';
+  import { gitSync, gitFetch, openInExplorer, openInTerminal, rebaseUpstream, hardResetUpstream } from '$lib/api';
 
   interface Props {
     status: LocalRepoStatus;
@@ -11,6 +11,7 @@
 
   let syncing = $state(false);
   let expanded = $state(false);
+  let showResetConfirm = $state(false);
 
   function getSyncIcon(state: SyncState): string {
     switch (state) {
@@ -86,9 +87,38 @@
     }
   }
 
+  async function handleRebase() {
+    syncing = true;
+    try {
+      await rebaseUpstream(status.path);
+      onRefresh?.();
+    } catch (err) {
+      console.error('Failed to rebase:', err);
+    } finally {
+      syncing = false;
+    }
+  }
+
+  async function handleHardReset() {
+    syncing = true;
+    try {
+      await hardResetUpstream(status.path);
+      showResetConfirm = false;
+      onRefresh?.();
+    } catch (err) {
+      console.error('Failed to reset:', err);
+    } finally {
+      syncing = false;
+    }
+  }
+
   function toggleExpanded(e: MouseEvent) {
     e.stopPropagation();
     expanded = !expanded;
+    // Reset confirmation dialog when collapsing
+    if (!expanded) {
+      showResetConfirm = false;
+    }
   }
 </script>
 
@@ -161,6 +191,44 @@
             {/if}
             Fetch
           </button>
+        {/if}
+        {#if status.upstream_branch && (status.behind > 0 || status.sync_state === 'diverged')}
+          <button
+            class="action-btn rebase"
+            onclick={handleRebase}
+            disabled={syncing || !status.is_clean}
+            title={status.is_clean ? "Rebase onto upstream" : "Commit or stash changes first"}
+          >
+            <svg viewBox="0 0 16 16" fill="currentColor">
+              <path d="M5 2.5a2.5 2.5 0 0 1 5 0v5.033a3.001 3.001 0 1 1-1.5 0V2.5a1 1 0 0 0-2 0V7H5V2.5Zm2.25 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/>
+            </svg>
+            Rebase
+          </button>
+        {/if}
+        {#if status.upstream_branch && (status.behind > 0 || status.sync_state === 'diverged' || !status.is_clean)}
+          {#if showResetConfirm}
+            <div class="reset-confirm">
+              <span class="reset-warning">Reset will lose all local changes!</span>
+              <button class="action-btn danger" onclick={handleHardReset} disabled={syncing}>
+                Confirm
+              </button>
+              <button class="action-btn" onclick={() => showResetConfirm = false}>
+                Cancel
+              </button>
+            </div>
+          {:else}
+            <button
+              class="action-btn danger-outline"
+              onclick={() => showResetConfirm = true}
+              disabled={syncing}
+              title="Hard reset to upstream (loses local changes)"
+            >
+              <svg viewBox="0 0 16 16" fill="currentColor">
+                <path d="M4 4a4 4 0 1 1 2.5 3.7L2.6 12H4a.75.75 0 0 1 0 1.5H1.25a.75.75 0 0 1-.75-.75V10a.75.75 0 0 1 1.5 0v1.4l3.9-4.3A4 4 0 0 1 4 4Zm4-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>
+              </svg>
+              Reset
+            </button>
+          {/if}
         {/if}
         <button
           class="action-btn"
@@ -338,6 +406,48 @@
 
   .action-btn.fetch:hover:not(:disabled) {
     background: rgba(59, 130, 246, 0.25);
+  }
+
+  .action-btn.rebase {
+    background: rgba(168, 85, 247, 0.15);
+    color: #a855f7;
+  }
+
+  .action-btn.rebase:hover:not(:disabled) {
+    background: rgba(168, 85, 247, 0.25);
+  }
+
+  .action-btn.danger {
+    background: rgba(239, 68, 68, 0.2);
+    color: var(--status-error);
+  }
+
+  .action-btn.danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.35);
+  }
+
+  .action-btn.danger-outline {
+    background: transparent;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: var(--status-error);
+  }
+
+  .action-btn.danger-outline:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.5);
+  }
+
+  .reset-confirm {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .reset-warning {
+    font-size: 10px;
+    color: var(--status-error);
+    font-weight: 500;
   }
 
   .spinner.small {

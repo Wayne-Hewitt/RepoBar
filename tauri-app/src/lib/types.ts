@@ -282,6 +282,22 @@ export interface LocalRepoScanResult {
   errors: string[];
 }
 
+// Local branch information (Phase 13)
+export interface LocalBranch {
+  name: string;
+  is_current: boolean;
+  upstream?: string;
+  last_commit?: string;
+}
+
+// Git worktree information (Phase 13)
+export interface Worktree {
+  path: string;
+  branch?: string;
+  is_main: boolean;
+  head?: string;
+}
+
 // Traffic statistics (last 14 days)
 export interface TrafficStats {
   repo_id: number;
