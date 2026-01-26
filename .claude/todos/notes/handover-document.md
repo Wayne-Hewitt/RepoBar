@@ -1,8 +1,8 @@
 # RepoBar Windows Port - Senior Developer Handover Document
 
 **Date:** 2026-01-26
-**Version:** 1.20.0
-**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-18)
+**Version:** 1.21.0
+**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-18, 20-21)
 
 ---
 
@@ -91,6 +91,8 @@ tauri-app/
 | `RepoCard.svelte` | Individual repo card with stats |
 | `RepoDetailPanel.svelte` | Repo detail view with section menu |
 | `SectionPanel.svelte` | Issues, PRs, commits, releases, discussions views |
+| `IssueDetailPanel.svelte` | Issue detail with comments and actions |
+| `PRDetailPanel.svelte` | PR detail with reviews, comments, merge actions |
 | `LocalRepoStatus.svelte` | Git status display for local repos |
 | `RepoContextMenu.svelte` | Right-click menu (pin/hide/open) |
 | `KeyboardHelp.svelte` | Keyboard shortcuts overlay |
@@ -177,7 +179,7 @@ tauri-app/
 - [x] Download link to GitHub releases for manual install
 - [x] Semantic version comparison (major.minor.patch)
 
-### Issue Detail View (Phase 20 - NEW)
+### Issue Detail View (Phase 20)
 - [x] Dedicated issue detail panel with full issue data
 - [x] Display issue title, state (open/closed), body, labels, assignees
 - [x] Show comments with author avatars and timestamps
@@ -187,16 +189,32 @@ tauri-app/
 - [x] Keyboard navigation (Escape/Backspace to go back)
 - [x] Open on GitHub button
 
+### PR Detail View (Phase 21 - NEW)
+- [x] Dedicated PR detail panel with comprehensive PR data
+- [x] Display PR title, state (open/closed/merged), body, labels, assignees
+- [x] Branch info (head -> base) with visual indicator
+- [x] Diff stats (additions, deletions, changed files)
+- [x] Checks summary with passing/failing/pending counts
+- [x] Mergeable status indicator (mergeable/conflicting/unknown)
+- [x] Reviews section with state badges (APPROVED, CHANGES_REQUESTED, COMMENTED)
+- [x] Comments section with author avatars and timestamps
+- [x] Merge action with method selection dialog (merge, squash, rebase)
+- [x] Approve PR action
+- [x] Close/Reopen PR actions
+- [x] Add comment functionality
+- [x] Third-level navigation (list -> prs -> pr detail)
+- [x] ARIA accessibility labels on all interactive elements
+
 ---
 
 ## macOS Feature Parity Status
 
 **All core parity features (Phases 12-18) are COMPLETE.**
 **Phase 20 (Issue Detail View) is COMPLETE.**
+**Phase 21 (PR Detail View) is COMPLETE.**
 
 Remaining phases are either low priority or enhancement features beyond macOS:
 - Phase 19 (Low): CLI Tool - standalone binary
-- Phase 21 (Enhancement): PR Detail View with merge actions
 - Phase 22 (Enhancement): Quick Actions Bar
 - Phase 23 (Enhancement): System Notifications
 
