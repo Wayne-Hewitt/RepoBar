@@ -1,8 +1,8 @@
 # RepoBar Windows Port - Senior Developer Handover Document
 
 **Date:** 2026-01-26
-**Version:** 1.21.0
-**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-18, 20-21)
+**Version:** 1.22.0
+**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-18, 20-22)
 
 ---
 
@@ -205,6 +205,16 @@ tauri-app/
 - [x] Third-level navigation (list -> prs -> pr detail)
 - [x] ARIA accessibility labels on all interactive elements
 
+### Quick Actions Bar (Phase 22 - NEW)
+- [x] Hover-based quick action buttons on issue list items
+- [x] Issue quick actions: Close/Reopen, Copy URL, Open in Browser
+- [x] Hover-based quick action buttons on PR list items
+- [x] PR quick actions: Approve, Close/Reopen, Copy URL, Open in Browser
+- [x] Quick actions positioned as overlay (replacing chevron on hover)
+- [x] Loading spinner during async operations with accessibility attributes
+- [x] Error banner for failed quick actions with dismiss button
+- [x] Proper HTML structure (buttons outside main item button to avoid nesting)
+
 ---
 
 ## macOS Feature Parity Status
@@ -212,10 +222,10 @@ tauri-app/
 **All core parity features (Phases 12-18) are COMPLETE.**
 **Phase 20 (Issue Detail View) is COMPLETE.**
 **Phase 21 (PR Detail View) is COMPLETE.**
+**Phase 22 (Quick Actions Bar) is COMPLETE.**
 
 Remaining phases are either low priority or enhancement features beyond macOS:
 - Phase 19 (Low): CLI Tool - standalone binary
-- Phase 22 (Enhancement): Quick Actions Bar
 - Phase 23 (Enhancement): System Notifications
 
 ---
