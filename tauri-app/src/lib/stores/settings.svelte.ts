@@ -50,6 +50,9 @@ export interface AppSettings {
   repoFilter: RepoFilter;
   // Update settings (Phase 18)
   checkForUpdatesEnabled: boolean;
+  // Notification settings (Phase 23)
+  notificationsEnabled: boolean;
+  notificationPollInterval: number;  // in minutes
 }
 
 // Default settings
@@ -72,6 +75,9 @@ const defaultSettings: AppSettings = {
   repoFilter: 'all',
   // Update settings (Phase 18)
   checkForUpdatesEnabled: true,
+  // Notification settings (Phase 23)
+  notificationsEnabled: true,
+  notificationPollInterval: 5,  // 5 minutes
 };
 
 // Storage key

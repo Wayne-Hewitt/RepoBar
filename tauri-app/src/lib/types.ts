@@ -468,3 +468,49 @@ export interface PRActionResult {
   success: boolean;
   message: string;
 }
+
+// Notification types (Phase 23)
+export interface NotificationSubject {
+  title: string;
+  url?: string;
+  type: string;  // "Issue", "PullRequest", "Release", "Discussion", "Commit", etc.
+}
+
+export interface NotificationRepository {
+  id: number;
+  name: string;
+  full_name: string;
+  owner: RepositoryOwner;
+  html_url: string;
+}
+
+export interface GitHubNotification {
+  id: string;
+  unread: boolean;
+  reason: string;  // "assign", "author", "comment", "mention", "review_requested", "state_change", etc.
+  updated_at: string;
+  subject: NotificationSubject;
+  repository: NotificationRepository;
+  url: string;
+}
+
+export interface NotificationActionResult {
+  success: boolean;
+  message: string;
+}
+
+// Notification reason labels for display
+export const NotificationReasonLabels: Record<string, string> = {
+  assign: 'Assigned',
+  author: 'Author',
+  comment: 'Comment',
+  mention: 'Mentioned',
+  review_requested: 'Review Requested',
+  state_change: 'State Changed',
+  subscribed: 'Subscribed',
+  team_mention: 'Team Mentioned',
+  ci_activity: 'CI Activity',
+  invitation: 'Invitation',
+  manual: 'Manual',
+  security_alert: 'Security Alert',
+};

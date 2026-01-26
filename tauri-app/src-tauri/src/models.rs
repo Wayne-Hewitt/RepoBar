@@ -654,3 +654,41 @@ pub struct PRActionResult {
     pub success: bool,
     pub message: String,
 }
+
+/// GitHub notification subject
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NotificationSubject {
+    pub title: String,
+    pub url: Option<String>,
+    #[serde(rename = "type")]
+    pub subject_type: String,  // "Issue", "PullRequest", "Release", "Discussion", "Commit", etc.
+}
+
+/// GitHub notification repository (simplified)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NotificationRepository {
+    pub id: i64,
+    pub name: String,
+    pub full_name: String,
+    pub owner: RepositoryOwner,
+    pub html_url: String,
+}
+
+/// GitHub notification
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitHubNotification {
+    pub id: String,
+    pub unread: bool,
+    pub reason: String,  // "assign", "author", "comment", "mention", "review_requested", "state_change", etc.
+    pub updated_at: String,
+    pub subject: NotificationSubject,
+    pub repository: NotificationRepository,
+    pub url: String,
+}
+
+/// Result of a notification action (mark as read, etc.)
+#[derive(Debug, Clone, Serialize)]
+pub struct NotificationActionResult {
+    pub success: bool,
+    pub message: String,
+}

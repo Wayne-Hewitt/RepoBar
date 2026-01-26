@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { repoStore } from '$lib/stores/repos';
   import { settingsStore, type SectionConfig, type SectionId } from '$lib/stores/settings.svelte';
+  import { notificationStore } from '$lib/stores/notifications.svelte';
   import { logout, getLaunchAtLogin, setLaunchAtLogin, getAuthInfo, setPatToken, clearPatToken, setGitHubHost, clearGitHubHost, validatePat, checkForUpdates } from '$lib/api';
   import { open } from '@tauri-apps/plugin-dialog';
   import type { AuthInfo, UpdateInfo } from '$lib/types';
@@ -743,6 +744,60 @@
                 <span>You're on the latest version</span>
               </div>
             {/if}
+          {/if}
+        </div>
+      </section>
+
+      <!-- Notifications Section (Phase 23) -->
+      <section class="settings-section">
+        <h3 class="section-title">Notifications</h3>
+        <div class="setting-group">
+          <div class="setting-row toggle-row">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                id="notifications-enabled"
+                checked={settings.notificationsEnabled}
+                onchange={() => {
+                  const newValue = !settings.notificationsEnabled;
+                  settingsStore.updateSetting('notificationsEnabled', newValue);
+                  // Toggle polling based on new setting
+                  if (newValue) {
+                    // Now enabled, start polling
+                    const pollInterval = settings.notificationPollInterval * 60 * 1000;
+                    notificationStore.startPolling(pollInterval);
+                  } else {
+                    // Now disabled, stop polling
+                    notificationStore.stopPolling();
+                  }
+                }}
+              />
+              Enable notifications
+            </label>
+          </div>
+          <p class="setting-hint">Show GitHub notifications (assigned, mentions, review requests)</p>
+          {#if settings.notificationsEnabled}
+            <div class="setting-row">
+              <label class="setting-label" for="poll-interval">Poll interval (minutes)</label>
+              <select
+                id="poll-interval"
+                class="setting-select"
+                value={settings.notificationPollInterval}
+                onchange={(e) => {
+                  const newInterval = parseInt(e.currentTarget.value);
+                  settingsStore.updateSetting('notificationPollInterval', newInterval);
+                  // Restart polling with new interval
+                  notificationStore.startPolling(newInterval * 60 * 1000);
+                }}
+              >
+                <option value={1}>1</option>
+                <option value={2}>2</option>
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={15}>15</option>
+                <option value={30}>30</option>
+              </select>
+            </div>
           {/if}
         </div>
       </section>

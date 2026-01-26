@@ -4,6 +4,7 @@
   import { repoStore } from '$lib/stores/repos';
   import { navigationStore } from '$lib/stores/navigation';
   import { settingsStore } from '$lib/stores/settings.svelte';
+  import { notificationStore } from '$lib/stores/notifications.svelte';
   import { checkAuth, openUrl } from '$lib/api';
   import Header from '$lib/components/Header.svelte';
   import FilterBar from '$lib/components/FilterBar.svelte';
@@ -18,10 +19,12 @@
   import PRDetailPanel from '$lib/components/PRDetailPanel.svelte';
   import ActivityFeed from '$lib/components/ActivityFeed.svelte';
   import KeyboardHelp from '$lib/components/KeyboardHelp.svelte';
+  import NotificationPanel from '$lib/components/NotificationPanel.svelte';
   import type { WeeklyCommitActivity } from '$lib/types';
 
   let showSettings = $state(false);
   let showHelp = $state(false);
+  let showNotifications = $state(false);
   let isInitializing = $state(true);
   let selectedIndex = $state(-1);
 
@@ -122,6 +125,11 @@
       if (auth.authenticated) {
         repoStore.setAuthenticated(true);
         await repoStore.refresh();
+        // Start polling for notifications if enabled
+        if (settingsStore.settings.notificationsEnabled) {
+          const pollInterval = settingsStore.settings.notificationPollInterval * 60 * 1000;
+          notificationStore.startPolling(pollInterval);
+        }
       }
     } catch (err) {
       console.error('Failed to initialize:', err);
@@ -133,6 +141,7 @@
   onDestroy(() => {
     unlistenRefresh?.();
     unlistenSettings?.();
+    notificationStore.stopPolling();
   });
 
   function handleSettingsClick() {
@@ -147,6 +156,14 @@
     showHelp = false;
   }
 
+  function handleNotificationClick() {
+    showNotifications = true;
+  }
+
+  function handleNotificationsClose() {
+    showNotifications = false;
+  }
+
   // Keyboard navigation
   function handleKeyDown(event: KeyboardEvent) {
     // Don't handle keys when Help overlay is open (it has its own handler)
@@ -158,6 +175,15 @@
     if (showSettings) {
       if (event.key === 'Escape') {
         showSettings = false;
+        event.preventDefault();
+      }
+      return;
+    }
+
+    // Don't handle keys when Notifications is open
+    if (showNotifications) {
+      if (event.key === 'Escape') {
+        showNotifications = false;
         event.preventDefault();
       }
       return;
@@ -299,7 +325,7 @@
     <div class="nav-container">
       <!-- List View -->
       <div class="view-panel" class:active={currentView === 'list'} class:hidden={currentView !== 'list'}>
-        <Header />
+        <Header onNotificationClick={settingsStore.settings.notificationsEnabled ? handleNotificationClick : undefined} />
         <FilterBar />
         <ActivityFeed />
         {#if aggregatedContributions.weeks.length > 0}
@@ -346,6 +372,12 @@
     {#if showSettings}
       <div class="overlay slide-in">
         <Settings onClose={handleSettingsClose} />
+      </div>
+    {/if}
+
+    {#if showNotifications}
+      <div class="overlay slide-in">
+        <NotificationPanel onClose={handleNotificationsClose} />
       </div>
     {/if}
 

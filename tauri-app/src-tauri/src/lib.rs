@@ -16,12 +16,13 @@ use commands::{
     add_issue_comment, add_pr_comment, approve_pr, check_auth, check_for_updates, clear_github_host,
     clear_pat_token, close_issue, close_pr, create_branch, create_worktree, get_auth_info, get_branches,
     get_changelog, get_ci_status, get_commits, get_contributions, get_contributors, get_discussions,
-    get_issue_detail, get_issues, get_launch_at_login, get_local_repo_status, get_pr_counts, get_pr_detail,
-    get_pull_requests, get_releases, get_repos, get_tags, get_traffic_stats, get_user, get_user_activity,
-    get_workflow_runs, git_fetch, git_pull, git_sync, hard_reset_upstream, health_check, list_local_branches,
-    list_worktrees, logout, merge_pr, open_in_explorer, open_in_terminal, open_setup, open_url, rebase_upstream,
-    remove_worktree, reopen_issue, reopen_pr, request_changes_pr, scan_local_repos, set_github_host,
-    set_launch_at_login, set_pat_token, switch_branch, validate_pat,
+    get_issue_detail, get_issues, get_launch_at_login, get_local_repo_status, get_notifications_simple,
+    get_pr_counts, get_pr_detail, get_pull_requests, get_releases, get_repos, get_tags, get_traffic_stats,
+    get_user, get_user_activity, get_workflow_runs, git_fetch, git_pull, git_sync, hard_reset_upstream,
+    health_check, list_local_branches, list_worktrees, logout, mark_all_notifications_read,
+    mark_notification_read, merge_pr, open_in_explorer, open_in_terminal, open_setup, open_url,
+    rebase_upstream, remove_worktree, reopen_issue, reopen_pr, request_changes_pr, scan_local_repos,
+    set_github_host, set_launch_at_login, set_pat_token, switch_branch, validate_pat,
 };
 use tray::{get_tray_state, set_tray_state, TrayManager};
 
@@ -261,7 +262,11 @@ pub fn run() {
             close_pr,
             reopen_pr,
             approve_pr,
-            request_changes_pr
+            request_changes_pr,
+            // Notification commands (Phase 23)
+            get_notifications_simple,
+            mark_notification_read,
+            mark_all_notifications_read
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
