@@ -15,6 +15,7 @@
   import RepoDetailPanel from '$lib/components/RepoDetailPanel.svelte';
   import SectionPanel from '$lib/components/SectionPanel.svelte';
   import IssueDetailPanel from '$lib/components/IssueDetailPanel.svelte';
+  import PRDetailPanel from '$lib/components/PRDetailPanel.svelte';
   import ActivityFeed from '$lib/components/ActivityFeed.svelte';
   import KeyboardHelp from '$lib/components/KeyboardHelp.svelte';
   import type { WeeklyCommitActivity } from '$lib/types';
@@ -31,6 +32,7 @@
   let currentView = $derived($navigationStore.currentView);
   let selectedRepo = $derived($navigationStore.selectedRepo);
   let selectedIssue = $derived($navigationStore.selectedIssue);
+  let selectedPR = $derived($navigationStore.selectedPR);
 
   // Aggregate contribution data from all repos
   let aggregatedContributions = $derived.by(() => {
@@ -330,6 +332,13 @@
       {#if currentView === 'issue-detail' && selectedRepo && selectedIssue}
         <div class="view-panel slide-in">
           <IssueDetailPanel repo={selectedRepo} issue={selectedIssue} />
+        </div>
+      {/if}
+
+      <!-- PR Detail View (Phase 21) -->
+      {#if currentView === 'pr-detail' && selectedRepo && selectedPR}
+        <div class="view-panel slide-in">
+          <PRDetailPanel repo={selectedRepo} pr={selectedPR} />
         </div>
       {/if}
     </div>

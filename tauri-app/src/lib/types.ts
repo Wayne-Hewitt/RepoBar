@@ -407,3 +407,64 @@ export interface IssueActionResult {
   success: boolean;
   message: string;
 }
+
+// PR detail types (Phase 21)
+export interface PRReview {
+  id: number;
+  user?: IssueUser;
+  body?: string;
+  state: string;  // "APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"
+  html_url: string;
+  submitted_at?: string;
+}
+
+export interface PRComment {
+  id: number;
+  user?: IssueUser;
+  body: string;
+  html_url: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface PRChecksSummary {
+  total: number;
+  passing: number;
+  failing: number;
+  pending: number;
+}
+
+export interface PRDetail {
+  id: number;
+  number: number;
+  title: string;
+  body?: string;
+  state: string;
+  html_url: string;
+  created_at?: string;
+  updated_at?: string;
+  closed_at?: string;
+  merged_at?: string;
+  user?: IssueUser;
+  labels: IssueLabel[];
+  assignees: Assignee[];
+  head?: PRBranch;
+  base?: PRBranch;
+  draft: boolean;
+  mergeable?: boolean;
+  mergeable_state?: string;
+  merged: boolean;
+  additions?: number;
+  deletions?: number;
+  changed_files?: number;
+  comments_count: number;
+  review_comments_count: number;
+  reviews: PRReview[];
+  comments: PRComment[];
+  checks_summary: PRChecksSummary;
+}
+
+export interface PRActionResult {
+  success: boolean;
+  message: string;
+}

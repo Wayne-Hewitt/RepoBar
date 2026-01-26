@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{ActivityEvent, Assignee, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, GitHubIssueDetailResponse, GitHubRelease, HealthStatus, Issue, IssueActionResult, IssueComment, IssueDetail, IssueLabel, PRCounts, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, UpdateInfo, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{ActivityEvent, Assignee, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, GitHubIssueDetailResponse, GitHubPRDetailResponse, GitHubRelease, HealthStatus, Issue, IssueActionResult, IssueComment, IssueDetail, IssueLabel, PRActionResult, PRCheckRun, PRChecksSummary, PRComment, PRCounts, PRDetail, PRReview, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, UpdateInfo, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 // Windows: CREATE_NO_WINDOW flag to hide console windows
 #[cfg(windows)]
@@ -2079,6 +2079,392 @@ pub async fn reopen_issue(
         Err(e) => Ok(IssueActionResult {
             success: false,
             message: format!("Failed to reopen issue: {}", e),
+        }),
+    }
+}
+
+// ============================================================================
+// PR Detail Commands (Phase 21)
+// ============================================================================
+
+/// Get full PR detail with reviews and comments
+#[tauri::command]
+pub async fn get_pr_detail(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    pr_number: i64,
+) -> Result<PRDetail, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    // Get the PR detail
+    let pr: GitHubPRDetailResponse = run_cli_json(
+        &app,
+        &[
+            "api",
+            &format!("repos/{}/{}/pulls/{}", owner, repo, pr_number),
+        ],
+    )
+    .await?;
+
+    // Get reviews
+    let reviews: Vec<PRReview> = run_cli_json(
+        &app,
+        &[
+            "api",
+            &format!("repos/{}/{}/pulls/{}/reviews", owner, repo, pr_number),
+        ],
+    )
+    .await
+    .unwrap_or_default();
+
+    // Get comments (issue comments on the PR)
+    let comments: Vec<PRComment> = run_cli_json(
+        &app,
+        &[
+            "api",
+            &format!("repos/{}/{}/issues/{}/comments", owner, repo, pr_number),
+        ],
+    )
+    .await
+    .unwrap_or_default();
+
+    // Get check runs for the PR head commit
+    let checks_summary = if let Some(ref head) = pr.head {
+        get_pr_checks_summary(&app, &owner, &repo, &head.sha).await
+    } else {
+        PRChecksSummary {
+            total: 0,
+            passing: 0,
+            failing: 0,
+            pending: 0,
+        }
+    };
+
+    Ok(PRDetail {
+        id: pr.id,
+        number: pr.number,
+        title: pr.title,
+        body: pr.body,
+        state: pr.state,
+        html_url: pr.html_url,
+        created_at: pr.created_at,
+        updated_at: pr.updated_at,
+        closed_at: pr.closed_at,
+        merged_at: pr.merged_at,
+        user: pr.user,
+        labels: pr.labels.unwrap_or_default(),
+        assignees: pr.assignees.unwrap_or_default(),
+        head: pr.head,
+        base: pr.base,
+        draft: pr.draft.unwrap_or(false),
+        mergeable: pr.mergeable,
+        mergeable_state: pr.mergeable_state,
+        merged: pr.merged.unwrap_or(false),
+        additions: pr.additions,
+        deletions: pr.deletions,
+        changed_files: pr.changed_files,
+        comments_count: pr.comments.unwrap_or(0),
+        review_comments_count: pr.review_comments.unwrap_or(0),
+        reviews,
+        comments,
+        checks_summary,
+    })
+}
+
+/// Helper to get check runs summary for a commit
+async fn get_pr_checks_summary(
+    app: &AppHandle,
+    owner: &str,
+    repo: &str,
+    sha: &str,
+) -> PRChecksSummary {
+    #[derive(Deserialize)]
+    struct CheckRunsResponse {
+        total_count: i64,
+        check_runs: Vec<PRCheckRun>,
+    }
+
+    let response: Result<CheckRunsResponse, _> = run_cli_json(
+        app,
+        &[
+            "api",
+            &format!("repos/{}/{}/commits/{}/check-runs", owner, repo, sha),
+        ],
+    )
+    .await;
+
+    match response {
+        Ok(data) => {
+            let mut passing = 0;
+            let mut failing = 0;
+            let mut pending = 0;
+
+            for run in &data.check_runs {
+                match run.conclusion.as_deref() {
+                    Some("success") | Some("neutral") | Some("skipped") => passing += 1,
+                    Some("failure") | Some("cancelled") | Some("timed_out") | Some("action_required") => failing += 1,
+                    _ => pending += 1,
+                }
+            }
+
+            PRChecksSummary {
+                total: data.total_count,
+                passing,
+                failing,
+                pending,
+            }
+        }
+        Err(_) => PRChecksSummary {
+            total: 0,
+            passing: 0,
+            failing: 0,
+            pending: 0,
+        },
+    }
+}
+
+/// Add a comment to a PR
+#[tauri::command]
+pub async fn add_pr_comment(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    pr_number: i64,
+    body: String,
+) -> Result<PRActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    if body.trim().is_empty() {
+        return Err(RepoBarError::InvalidInput {
+            message: "Comment body cannot be empty".to_string(),
+        });
+    }
+
+    let result = run_cli(
+        &app,
+        &[
+            "pr",
+            "comment",
+            &pr_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+            "--body",
+            &body,
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(PRActionResult {
+            success: true,
+            message: "Comment added successfully".to_string(),
+        }),
+        Err(e) => Ok(PRActionResult {
+            success: false,
+            message: format!("Failed to add comment: {}", e),
+        }),
+    }
+}
+
+/// Merge a PR
+#[tauri::command]
+pub async fn merge_pr(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    pr_number: i64,
+    merge_method: String,  // "merge", "squash", "rebase"
+) -> Result<PRActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    let method_flag = match merge_method.as_str() {
+        "squash" => "--squash",
+        "rebase" => "--rebase",
+        _ => "--merge",
+    };
+
+    let result = run_cli(
+        &app,
+        &[
+            "pr",
+            "merge",
+            &pr_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+            method_flag,
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(PRActionResult {
+            success: true,
+            message: format!("PR merged successfully using {}", merge_method),
+        }),
+        Err(e) => Ok(PRActionResult {
+            success: false,
+            message: format!("Failed to merge PR: {}", e),
+        }),
+    }
+}
+
+/// Close a PR without merging
+#[tauri::command]
+pub async fn close_pr(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    pr_number: i64,
+) -> Result<PRActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    let result = run_cli(
+        &app,
+        &[
+            "pr",
+            "close",
+            &pr_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(PRActionResult {
+            success: true,
+            message: "PR closed successfully".to_string(),
+        }),
+        Err(e) => Ok(PRActionResult {
+            success: false,
+            message: format!("Failed to close PR: {}", e),
+        }),
+    }
+}
+
+/// Reopen a closed PR
+#[tauri::command]
+pub async fn reopen_pr(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    pr_number: i64,
+) -> Result<PRActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    let result = run_cli(
+        &app,
+        &[
+            "pr",
+            "reopen",
+            &pr_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(PRActionResult {
+            success: true,
+            message: "PR reopened successfully".to_string(),
+        }),
+        Err(e) => Ok(PRActionResult {
+            success: false,
+            message: format!("Failed to reopen PR: {}", e),
+        }),
+    }
+}
+
+/// Approve a PR
+#[tauri::command]
+pub async fn approve_pr(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    pr_number: i64,
+    body: Option<String>,
+) -> Result<PRActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    let mut args = vec![
+        "pr",
+        "review",
+        &pr_number.to_string(),
+        "--repo",
+        &format!("{}/{}", owner, repo),
+        "--approve",
+    ];
+
+    // Add body if provided
+    let body_owned = body.unwrap_or_default();
+    if !body_owned.is_empty() {
+        args.push("--body");
+        args.push(&body_owned);
+    }
+
+    let result = run_cli(&app, &args).await;
+
+    match result {
+        Ok(_) => Ok(PRActionResult {
+            success: true,
+            message: "PR approved successfully".to_string(),
+        }),
+        Err(e) => Ok(PRActionResult {
+            success: false,
+            message: format!("Failed to approve PR: {}", e),
+        }),
+    }
+}
+
+/// Request changes on a PR
+#[tauri::command]
+pub async fn request_changes_pr(
+    app: AppHandle,
+    owner: String,
+    repo: String,
+    pr_number: i64,
+    body: String,
+) -> Result<PRActionResult, RepoBarError> {
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    if body.trim().is_empty() {
+        return Err(RepoBarError::InvalidInput {
+            message: "Review body cannot be empty when requesting changes".to_string(),
+        });
+    }
+
+    let result = run_cli(
+        &app,
+        &[
+            "pr",
+            "review",
+            &pr_number.to_string(),
+            "--repo",
+            &format!("{}/{}", owner, repo),
+            "--request-changes",
+            "--body",
+            &body,
+        ],
+    )
+    .await;
+
+    match result {
+        Ok(_) => Ok(PRActionResult {
+            success: true,
+            message: "Changes requested successfully".to_string(),
+        }),
+        Err(e) => Ok(PRActionResult {
+            success: false,
+            message: format!("Failed to request changes: {}", e),
         }),
     }
 }

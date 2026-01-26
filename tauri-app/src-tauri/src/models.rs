@@ -533,3 +533,124 @@ pub struct IssueActionResult {
     pub success: bool,
     pub message: String,
 }
+
+// ============================================================================
+// PR Detail Types (Phase 21)
+// ============================================================================
+
+/// PR merge status from GitHub API
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PRMergeableStatus {
+    pub mergeable: Option<bool>,
+    pub mergeable_state: Option<String>,  // "clean", "dirty", "unknown", "blocked", "behind"
+    pub merged: bool,
+    pub merge_commit_sha: Option<String>,
+}
+
+/// PR review from GitHub API
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PRReview {
+    pub id: i64,
+    pub user: Option<IssueUser>,
+    pub body: Option<String>,
+    pub state: String,  // "APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"
+    pub html_url: String,
+    pub submitted_at: Option<String>,
+}
+
+/// PR comment from GitHub API
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PRComment {
+    pub id: i64,
+    pub user: Option<IssueUser>,
+    pub body: String,
+    pub html_url: String,
+    pub created_at: String,
+    pub updated_at: Option<String>,
+}
+
+/// PR check run status
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PRCheckRun {
+    pub name: String,
+    pub status: String,       // "queued", "in_progress", "completed"
+    pub conclusion: Option<String>,  // "success", "failure", "neutral", "cancelled", "skipped", "timed_out", "action_required"
+    pub html_url: Option<String>,
+}
+
+/// PR checks summary
+#[derive(Debug, Clone, Serialize)]
+pub struct PRChecksSummary {
+    pub total: i64,
+    pub passing: i64,
+    pub failing: i64,
+    pub pending: i64,
+}
+
+/// Full PR detail for frontend
+#[derive(Debug, Clone, Serialize)]
+pub struct PRDetail {
+    pub id: i64,
+    pub number: i64,
+    pub title: String,
+    pub body: Option<String>,
+    pub state: String,
+    pub html_url: String,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub closed_at: Option<String>,
+    pub merged_at: Option<String>,
+    pub user: Option<IssueUser>,
+    pub labels: Vec<IssueLabel>,
+    pub assignees: Vec<Assignee>,
+    pub head: Option<PRBranch>,
+    pub base: Option<PRBranch>,
+    pub draft: bool,
+    pub mergeable: Option<bool>,
+    pub mergeable_state: Option<String>,
+    pub merged: bool,
+    pub additions: Option<i64>,
+    pub deletions: Option<i64>,
+    pub changed_files: Option<i64>,
+    pub comments_count: i64,
+    pub review_comments_count: i64,
+    pub reviews: Vec<PRReview>,
+    pub comments: Vec<PRComment>,
+    pub checks_summary: PRChecksSummary,
+}
+
+/// GitHub PR detail response (for deserialization)
+#[derive(Debug, Clone, Deserialize)]
+pub struct GitHubPRDetailResponse {
+    pub id: i64,
+    pub number: i64,
+    pub title: String,
+    pub body: Option<String>,
+    pub state: String,
+    pub html_url: String,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub closed_at: Option<String>,
+    pub merged_at: Option<String>,
+    pub user: Option<IssueUser>,
+    pub labels: Option<Vec<IssueLabel>>,
+    pub assignees: Option<Vec<Assignee>>,
+    pub head: Option<PRBranch>,
+    pub base: Option<PRBranch>,
+    pub draft: Option<bool>,
+    pub mergeable: Option<bool>,
+    pub mergeable_state: Option<String>,
+    pub merged: Option<bool>,
+    pub additions: Option<i64>,
+    pub deletions: Option<i64>,
+    pub changed_files: Option<i64>,
+    pub comments: Option<i64>,
+    pub review_comments: Option<i64>,
+}
+
+/// Result of a PR action (comment, merge, approve, etc.)
+#[derive(Debug, Clone, Serialize)]
+pub struct PRActionResult {
+    pub success: bool,
+    pub message: String,
+}

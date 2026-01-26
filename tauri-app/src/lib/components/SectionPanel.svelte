@@ -154,6 +154,10 @@
     navigationStore.openIssueDetail(issue);
   }
 
+  function handlePRClick(pr: PullRequest) {
+    navigationStore.openPRDetail(pr);
+  }
+
   async function handleViewAll() {
     const sectionPaths: Record<SectionType, string> = {
       issues: 'issues',
@@ -245,7 +249,7 @@
 
 <div class="panel">
   <header class="panel-header">
-    <button class="back-btn" onclick={goBack} title="Back">
+    <button class="back-btn" onclick={goBack} title="Back" aria-label="Go back">
       <svg viewBox="0 0 16 16" fill="currentColor">
         <path fill-rule="evenodd" d="M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z"/>
       </svg>
@@ -397,7 +401,7 @@
       {:else}
         <div class="item-list">
           {#each filteredPRs as pr}
-            <button class="item" onclick={() => handleItemClick(pr.html_url)}>
+            <button class="item" onclick={() => handlePRClick(pr)}>
               <!-- Avatar -->
               <div class="item-avatar">
                 {#if pr.user?.avatar_url}

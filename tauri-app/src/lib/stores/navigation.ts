@@ -1,7 +1,7 @@
 import { writable } from 'svelte/store';
-import type { Repository, Issue } from '../types';
+import type { Repository, Issue, PullRequest } from '../types';
 
-export type ViewType = 'list' | 'repo-detail' | 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors' | 'discussions' | 'changelog' | 'issue-detail';
+export type ViewType = 'list' | 'repo-detail' | 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors' | 'discussions' | 'changelog' | 'issue-detail' | 'pr-detail';
 
 export type SectionType = 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors' | 'discussions' | 'changelog';
 
@@ -9,6 +9,7 @@ interface NavigationState {
   currentView: ViewType;
   selectedRepo: Repository | null;
   selectedIssue: Issue | null;
+  selectedPR: PullRequest | null;
   viewStack: ViewType[];
 }
 
@@ -16,6 +17,7 @@ const initialState: NavigationState = {
   currentView: 'list',
   selectedRepo: null,
   selectedIssue: null,
+  selectedPR: null,
   viewStack: ['list'],
 };
 
@@ -61,6 +63,18 @@ function createNavigationStore() {
     },
 
     /**
+     * Navigate to PR detail view
+     */
+    openPRDetail(pr: PullRequest): void {
+      update(state => ({
+        ...state,
+        currentView: 'pr-detail',
+        selectedPR: pr,
+        viewStack: [...state.viewStack, 'pr-detail'],
+      }));
+    },
+
+    /**
      * Go back one level
      */
     goBack(): void {
@@ -78,6 +92,8 @@ function createNavigationStore() {
           selectedRepo: newView === 'list' ? null : state.selectedRepo,
           // Clear selectedIssue if navigating away from issue-detail
           selectedIssue: newView === 'issue-detail' ? state.selectedIssue : null,
+          // Clear selectedPR if navigating away from pr-detail
+          selectedPR: newView === 'pr-detail' ? state.selectedPR : null,
         };
       });
     },

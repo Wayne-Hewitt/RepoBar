@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion, ChangelogInfo, UpdateInfo, IssueDetail, IssueActionResult } from './types';
+import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion, ChangelogInfo, UpdateInfo, IssueDetail, IssueActionResult, PRDetail, PRActionResult } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -402,4 +402,57 @@ export async function closeIssue(owner: string, repo: string, issueNumber: numbe
  */
 export async function reopenIssue(owner: string, repo: string, issueNumber: number): Promise<IssueActionResult> {
   return invoke<IssueActionResult>('reopen_issue', { owner, repo, issueNumber });
+}
+
+// ============================================================================
+// PR Detail API (Phase 21)
+// ============================================================================
+
+/**
+ * Get detailed PR information including reviews and comments
+ */
+export async function getPRDetail(owner: string, repo: string, prNumber: number): Promise<PRDetail> {
+  return invoke<PRDetail>('get_pr_detail', { owner, repo, prNumber });
+}
+
+/**
+ * Add a comment to a PR
+ */
+export async function addPRComment(owner: string, repo: string, prNumber: number, body: string): Promise<PRActionResult> {
+  return invoke<PRActionResult>('add_pr_comment', { owner, repo, prNumber, body });
+}
+
+/**
+ * Merge a PR
+ */
+export async function mergePR(owner: string, repo: string, prNumber: number, mergeMethod: 'merge' | 'squash' | 'rebase'): Promise<PRActionResult> {
+  return invoke<PRActionResult>('merge_pr', { owner, repo, prNumber, mergeMethod });
+}
+
+/**
+ * Close a PR without merging
+ */
+export async function closePR(owner: string, repo: string, prNumber: number): Promise<PRActionResult> {
+  return invoke<PRActionResult>('close_pr', { owner, repo, prNumber });
+}
+
+/**
+ * Reopen a closed PR
+ */
+export async function reopenPR(owner: string, repo: string, prNumber: number): Promise<PRActionResult> {
+  return invoke<PRActionResult>('reopen_pr', { owner, repo, prNumber });
+}
+
+/**
+ * Approve a PR
+ */
+export async function approvePR(owner: string, repo: string, prNumber: number, body?: string): Promise<PRActionResult> {
+  return invoke<PRActionResult>('approve_pr', { owner, repo, prNumber, body });
+}
+
+/**
+ * Request changes on a PR
+ */
+export async function requestChangesPR(owner: string, repo: string, prNumber: number, body: string): Promise<PRActionResult> {
+  return invoke<PRActionResult>('request_changes_pr', { owner, repo, prNumber, body });
 }
