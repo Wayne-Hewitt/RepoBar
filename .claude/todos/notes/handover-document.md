@@ -1,8 +1,8 @@
 # RepoBar Windows Port - Senior Developer Handover Document
 
 **Date:** 2026-01-26
-**Version:** 1.22.0
-**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-18, 20-22)
+**Version:** 1.23.0
+**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-18, 20-23)
 
 ---
 
@@ -215,6 +215,19 @@ tauri-app/
 - [x] Error banner for failed quick actions with dismiss button
 - [x] Proper HTML structure (buttons outside main item button to avoid nesting)
 
+### Notifications (Phase 23 - NEW)
+- [x] Fetch GitHub notifications via gh API (`get_notifications_simple` command)
+- [x] Notification bell icon with unread count badge in header
+- [x] Notification panel with list of notifications
+- [x] Filter notifications by unread/all
+- [x] Mark individual notification as read via API
+- [x] Mark all notifications as read via API
+- [x] Input validation for notification IDs
+- [x] Polling for new notifications with configurable interval (1-30 minutes)
+- [x] Settings to enable/disable notifications
+- [x] Notification store with reactive state management
+- [x] Keyboard navigation (Escape to close panel)
+
 ---
 
 ## macOS Feature Parity Status
@@ -223,10 +236,10 @@ tauri-app/
 **Phase 20 (Issue Detail View) is COMPLETE.**
 **Phase 21 (PR Detail View) is COMPLETE.**
 **Phase 22 (Quick Actions Bar) is COMPLETE.**
+**Phase 23 (Notifications) is COMPLETE.**
 
-Remaining phases are either low priority or enhancement features beyond macOS:
+Remaining phases are low priority:
 - Phase 19 (Low): CLI Tool - standalone binary
-- Phase 23 (Enhancement): System Notifications
 
 ---
 
