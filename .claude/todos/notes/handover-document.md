@@ -1,8 +1,8 @@
 # RepoBar Windows Port - Senior Developer Handover Document
 
 **Date:** 2026-01-26
-**Version:** 1.17.0
-**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 13, 17)
+**Version:** 1.18.0
+**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-15, 17)
 
 ---
 
@@ -154,6 +154,13 @@ tauri-app/
 - [x] Toggle visibility of individual sections (Issues, PRs, Releases, etc.)
 - [x] Section order and visibility persisted in localStorage
 - [x] Reset to default order button
+
+### Changelog Preview (Phase 15 - NEW)
+- [x] Auto-detect CHANGELOG.md and 11 other common changelog filenames
+- [x] Fetch changelog content via GitHub Contents API with base64 decoding
+- [x] Parse markdown to extract version entries (version, date, changes)
+- [x] Display changelog section in repo detail with version entries
+- [x] "View Full Changelog" button links to GitHub
 
 ### Repository Management
 - [x] Pin repos to top

@@ -1,7 +1,7 @@
 import { getVersion } from '@tauri-apps/api/app';
 
 // Section types for repo detail menu
-export type SectionId = 'issues' | 'prs' | 'releases' | 'ci-runs' | 'tags' | 'branches' | 'contributors' | 'discussions' | 'commits';
+export type SectionId = 'issues' | 'prs' | 'releases' | 'ci-runs' | 'tags' | 'branches' | 'contributors' | 'discussions' | 'commits' | 'changelog';
 
 // Section configuration
 export interface SectionConfig {
@@ -21,6 +21,7 @@ export const DEFAULT_SECTIONS: SectionConfig[] = [
   { id: 'branches', label: 'Branches', visible: true },
   { id: 'contributors', label: 'Contributors', visible: true },
   { id: 'discussions', label: 'Discussions', visible: true },
+  { id: 'changelog', label: 'Changelog', visible: true },
 ];
 
 // Settings types

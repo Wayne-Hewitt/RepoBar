@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion } from './types';
+import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion, ChangelogInfo } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -346,4 +346,16 @@ export async function setGitHubHost(host: string): Promise<void> {
  */
 export async function clearGitHubHost(): Promise<void> {
   return invoke<void>('clear_github_host');
+}
+
+// ============================================================================
+// Changelog API (Phase 15)
+// ============================================================================
+
+/**
+ * Get changelog content from a repository
+ * Looks for CHANGELOG.md and similar files
+ */
+export async function getChangelog(owner: string, repo: string): Promise<ChangelogInfo> {
+  return invoke<ChangelogInfo>('get_changelog', { owner, repo });
 }

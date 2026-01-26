@@ -400,3 +400,43 @@ pub struct DiscussionsConnection {
 pub struct GraphQLError {
     pub message: String,
 }
+
+// ============================================================================
+// Changelog (Phase 15)
+// ============================================================================
+
+/// Changelog information from repository
+#[derive(Debug, Clone, Serialize)]
+pub struct ChangelogInfo {
+    pub found: bool,
+    pub filename: Option<String>,
+    pub content: Option<String>,
+    pub html_url: Option<String>,
+    /// Parsed changelog entries (version -> changes)
+    pub entries: Vec<ChangelogEntry>,
+}
+
+/// A single changelog entry (version/date with changes)
+#[derive(Debug, Clone, Serialize)]
+pub struct ChangelogEntry {
+    pub version: String,
+    pub date: Option<String>,
+    pub changes: Vec<String>,
+}
+
+/// GitHub contents API response
+#[derive(Debug, Clone, Deserialize)]
+pub struct GitHubContentsResponse {
+    pub name: String,
+    pub path: String,
+    pub sha: String,
+    pub size: i64,
+    pub url: String,
+    pub html_url: String,
+    pub git_url: Option<String>,
+    pub download_url: Option<String>,
+    #[serde(rename = "type")]
+    pub content_type: String,
+    pub content: Option<String>,
+    pub encoding: Option<String>,
+}

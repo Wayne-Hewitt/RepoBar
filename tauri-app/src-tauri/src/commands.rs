@@ -1580,3 +1580,222 @@ pub async fn validate_pat(token: String) -> Result<(String, Vec<String>, Vec<Str
     let missing = auth::get_missing_scopes(&scopes);
     Ok((username, scopes, missing))
 }
+
+// ============================================================================
+// Changelog (Phase 15)
+// ============================================================================
+
+use crate::models::{ChangelogInfo, ChangelogEntry, GitHubContentsResponse};
+
+/// Common changelog filenames to check (in order of preference)
+const CHANGELOG_FILENAMES: &[&str] = &[
+    "CHANGELOG.md",
+    "changelog.md",
+    "CHANGELOG",
+    "changelog",
+    "CHANGES.md",
+    "changes.md",
+    "HISTORY.md",
+    "history.md",
+    "NEWS.md",
+    "news.md",
+    "RELEASES.md",
+    "releases.md",
+];
+
+/// Get changelog content from a repository
+#[tauri::command]
+pub async fn get_changelog(_app: AppHandle, owner: String, repo: String) -> Result<ChangelogInfo, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        // Try each changelog filename
+        for filename in CHANGELOG_FILENAMES {
+            let output = gh_command()
+                .args([
+                    "api",
+                    &format!("repos/{}/{}/contents/{}", owner, repo, filename),
+                ])
+                .output()
+                .await
+                .map_err(|e| RepoBarError::SystemError {
+                    message: format!("Failed to run gh CLI: {}", e),
+                })?;
+
+            if output.status.success() {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                if let Ok(response) = serde_json::from_str::<GitHubContentsResponse>(&stdout) {
+                    // Decode base64 content
+                    if let Some(encoded_content) = &response.content {
+                        // GitHub returns base64 with newlines, remove them
+                        let clean_content = encoded_content.replace('\n', "").replace('\r', "");
+                        if let Ok(decoded) = base64_decode(&clean_content) {
+                            if let Ok(content) = String::from_utf8(decoded) {
+                                let entries = parse_changelog(&content);
+                                return Ok(ChangelogInfo {
+                                    found: true,
+                                    filename: Some(filename.to_string()),
+                                    content: Some(content),
+                                    html_url: Some(response.html_url),
+                                    entries,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // No changelog found
+        return Ok(ChangelogInfo {
+            found: false,
+            filename: None,
+            content: None,
+            html_url: None,
+            entries: vec![],
+        });
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(ChangelogInfo {
+        found: false,
+        filename: None,
+        content: None,
+        html_url: None,
+        entries: vec![],
+    })
+}
+
+/// Decode base64 string using the standard base64 crate
+fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
+    use base64::{Engine as _, engine::general_purpose};
+
+    general_purpose::STANDARD
+        .decode(input)
+        .map_err(|e| format!("Base64 decode error: {}", e))
+}
+
+/// Parse changelog content into structured entries
+fn parse_changelog(content: &str) -> Vec<ChangelogEntry> {
+    let mut entries = Vec::new();
+    let mut current_version: Option<String> = None;
+    let mut current_date: Option<String> = None;
+    let mut current_changes: Vec<String> = Vec::new();
+
+    // Regex-like patterns for version headers
+    // Common formats:
+    // ## [1.0.0] - 2024-01-01
+    // ## v1.0.0 (2024-01-01)
+    // # Version 1.0.0
+    // ## 1.0.0
+
+    for line in content.lines() {
+        let trimmed = line.trim();
+
+        // Check if this is a version header
+        if let Some(header_info) = parse_version_header(trimmed) {
+            // Save previous entry if exists
+            if let Some(version) = current_version.take() {
+                if !current_changes.is_empty() {
+                    entries.push(ChangelogEntry {
+                        version,
+                        date: current_date.take(),
+                        changes: current_changes.clone(),
+                    });
+                    current_changes.clear();
+                }
+            }
+
+            current_version = Some(header_info.0);
+            current_date = header_info.1;
+        } else if current_version.is_some() {
+            // Collect changes (list items)
+            if trimmed.starts_with("- ") || trimmed.starts_with("* ") || trimmed.starts_with("• ") {
+                let change = trimmed[2..].trim().to_string();
+                if !change.is_empty() {
+                    current_changes.push(change);
+                }
+            }
+        }
+
+        // Limit to 5 versions
+        if entries.len() >= 5 {
+            break;
+        }
+    }
+
+    // Don't forget the last entry
+    if let Some(version) = current_version {
+        if !current_changes.is_empty() && entries.len() < 5 {
+            entries.push(ChangelogEntry {
+                version,
+                date: current_date,
+                changes: current_changes,
+            });
+        }
+    }
+
+    entries
+}
+
+/// Parse a version header line, returning (version, optional date)
+fn parse_version_header(line: &str) -> Option<(String, Option<String>)> {
+    // Skip non-header lines (## starts with # so only need to check #)
+    if !line.starts_with('#') {
+        return None;
+    }
+
+    let content = line.trim_start_matches('#').trim();
+
+    // Skip "Changelog" or "Change Log" headers
+    let lower = content.to_lowercase();
+    if lower == "changelog" || lower == "change log" || lower.starts_with("changelog") && !lower.contains(char::is_numeric) {
+        return None;
+    }
+
+    // Try to extract version number
+    // Patterns: [1.0.0], v1.0.0, Version 1.0.0, 1.0.0
+
+    let mut version: Option<String> = None;
+    let mut date: Option<String> = None;
+
+    // Look for bracketed version [1.0.0]
+    if let Some(start) = content.find('[') {
+        if let Some(end) = content[start..].find(']') {
+            let v = &content[start + 1..start + end];
+            if !v.is_empty() && v.chars().any(|c| c.is_numeric()) {
+                version = Some(v.to_string());
+            }
+        }
+    }
+
+    // Look for v-prefixed or plain version
+    if version.is_none() {
+        let parts: Vec<&str> = content.split_whitespace().collect();
+        for part in &parts {
+            let p = part.trim_start_matches('v').trim_start_matches('V');
+            // Check if it looks like a version number (contains digits and dots)
+            if p.chars().any(|c| c.is_numeric()) && p.chars().any(|c| c == '.') {
+                version = Some(part.to_string());
+                break;
+            }
+        }
+    }
+
+    // Look for date patterns: YYYY-MM-DD, (YYYY-MM-DD), YYYY/MM/DD
+    // Don't split on '-' as it would break dates like 2024-01-15
+    for part in content.split(|c: char| c == ' ' || c == '(' || c == ')') {
+        let trimmed = part.trim();
+        if trimmed.len() == 10 && trimmed.chars().filter(|&c| c == '-' || c == '/').count() == 2 {
+            if trimmed.chars().filter(|c| c.is_numeric()).count() == 8 {
+                date = Some(trimmed.to_string());
+                break;
+            }
+        }
+    }
+
+    version.map(|v| (v, date))
+}

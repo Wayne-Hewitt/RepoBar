@@ -345,3 +345,18 @@ export interface Discussion {
   comments: DiscussionComments;
   isAnswered: boolean;
 }
+
+// Changelog types (Phase 15)
+export interface ChangelogEntry {
+  version: string;
+  date?: string;
+  changes: string[];
+}
+
+export interface ChangelogInfo {
+  found: boolean;
+  filename?: string;
+  content?: string;
+  html_url?: string;
+  entries: ChangelogEntry[];
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Repository, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, Discussion } from '$lib/types';
-  import { getIssues, getPullRequests, getCommits, getWorkflowRuns, getReleases, getTags, getBranches, getContributors, getDiscussions, openUrl } from '$lib/api';
+  import type { Repository, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, Discussion, ChangelogInfo } from '$lib/types';
+  import { getIssues, getPullRequests, getCommits, getWorkflowRuns, getReleases, getTags, getBranches, getContributors, getDiscussions, getChangelog, openUrl } from '$lib/api';
   import { navigationStore, type SectionType } from '$lib/stores/navigation';
 
   interface Props {
@@ -19,6 +19,7 @@
   let branches: Branch[] = $state([]);
   let contributors: Contributor[] = $state([]);
   let discussions: Discussion[] = $state([]);
+  let changelog: ChangelogInfo | null = $state(null);
   let loading = $state(true);
   let error: string | null = $state(null);
 
@@ -118,6 +119,9 @@
         } else if (currentSection === 'discussions') {
           const data = await getDiscussions(owner, name, 20);
           if (!cancelled) discussions = data;
+        } else if (currentSection === 'changelog') {
+          const data = await getChangelog(owner, name);
+          if (!cancelled) changelog = data;
         }
       } catch (err) {
         console.error(`Failed to load ${currentSection}:`, err);
@@ -157,6 +161,7 @@
       branches: 'branches',
       contributors: 'graphs/contributors',
       discussions: 'discussions',
+      changelog: 'blob/main/CHANGELOG.md',
     };
     const sectionPath = sectionPaths[section];
     try {
@@ -215,6 +220,7 @@
     branches: 'Branches',
     contributors: 'Contributors',
     discussions: 'Discussions',
+    changelog: 'Changelog',
   };
   const sectionTitle = $derived(sectionTitles[section]);
 
@@ -228,6 +234,7 @@
     branches: 'M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z',
     contributors: 'M2 5.5a3.5 3.5 0 1 1 5.898 2.549 5.508 5.508 0 0 1 3.034 4.084.75.75 0 1 1-1.482.235 4 4 0 0 0-7.9 0 .75.75 0 0 1-1.482-.236A5.507 5.507 0 0 1 3.102 8.05 3.493 3.493 0 0 1 2 5.5ZM11 4a3.001 3.001 0 0 1 2.22 5.018 5.01 5.01 0 0 1 2.56 3.012.749.749 0 0 1-.885.954.752.752 0 0 1-.549-.514 3.507 3.507 0 0 0-2.522-2.372.75.75 0 0 1-.574-.73v-.352a.75.75 0 0 1 .416-.672A1.5 1.5 0 0 0 11 5.5.75.75 0 0 1 11 4Zm-5.5-.5a2 2 0 1 0-.001 3.999A2 2 0 0 0 5.5 3.5Z',
     discussions: 'M1.75 1h8.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 10.25 10H7.061l-2.574 2.573A1.458 1.458 0 0 1 2 11.543V10h-.25A1.75 1.75 0 0 1 0 8.25v-5.5C0 1.784.784 1 1.75 1ZM1.5 2.75v5.5c0 .138.112.25.25.25h1a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h3.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13 2a.25.25 0 0 0-.25-.25h-.5a.75.75 0 0 1 0-1.5h.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 14.25 12H14v1.543a1.458 1.458 0 0 1-2.487 1.03L9.22 12.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.22 2.22v-2.19a.75.75 0 0 1 .75-.75h1a.25.25 0 0 0 .25-.25Z',
+    changelog: 'M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25ZM3.5 4a.75.75 0 0 1 .75-.75h7.5a.75.75 0 0 1 0 1.5h-7.5A.75.75 0 0 1 3.5 4Zm.75 2.75a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5Zm0 3.5a.75.75 0 0 0 0 1.5h4.5a.75.75 0 0 0 0-1.5Z',
   };
   const sectionIcon = $derived(sectionIcons[section]);
 </script>
@@ -787,6 +794,60 @@
               </svg>
             </button>
           {/each}
+        </div>
+      {/if}
+    {:else if section === 'changelog'}
+      {#if !changelog || !changelog.found}
+        <div class="empty-state">No changelog found</div>
+      {:else}
+        <div class="changelog-section">
+          <!-- Changelog file info -->
+          <div class="changelog-header">
+            <span class="changelog-filename">{changelog.filename}</span>
+            {#if changelog.html_url}
+              {@const url = changelog.html_url}
+              <button class="view-file-btn" onclick={() => handleItemClick(url)}>
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/>
+                </svg>
+                View file
+              </button>
+            {/if}
+          </div>
+
+          <!-- Recent versions -->
+          {#if changelog.entries.length > 0}
+            <div class="changelog-entries">
+              {#each changelog.entries as entry}
+                <div class="changelog-entry">
+                  <div class="entry-header">
+                    <span class="entry-version">{entry.version}</span>
+                    {#if entry.date}
+                      <span class="entry-date">{entry.date}</span>
+                    {/if}
+                  </div>
+                  {#if entry.changes.length > 0}
+                    <ul class="entry-changes">
+                      {#each entry.changes.slice(0, 5) as change}
+                        <li>{change}</li>
+                      {/each}
+                      {#if entry.changes.length > 5}
+                        <li class="more-changes">...and {entry.changes.length - 5} more</li>
+                      {/if}
+                    </ul>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {:else if changelog.html_url}
+            {@const url = changelog.html_url}
+            <div class="changelog-raw-hint">
+              <p>Changelog found but couldn't parse version entries.</p>
+              <button class="view-file-btn" onclick={() => handleItemClick(url)}>
+                View full changelog
+              </button>
+            </div>
+          {/if}
         </div>
       {/if}
     {/if}
@@ -1453,6 +1514,119 @@
     font-size: 10px;
     color: var(--text-secondary);
     opacity: 0.8;
+  }
+
+  /* Changelog styles */
+  .changelog-section {
+    padding: 8px;
+  }
+
+  .changelog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 8px;
+  }
+
+  .changelog-filename {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .view-file-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: rgba(88, 166, 255, 0.1);
+    border: none;
+    border-radius: 6px;
+    color: var(--accent);
+    font-size: 11px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .view-file-btn:hover {
+    background: rgba(88, 166, 255, 0.2);
+  }
+
+  .view-file-btn svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .changelog-entries {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .changelog-entry {
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .entry-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .entry-version {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: rgba(88, 166, 255, 0.15);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  .entry-date {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .entry-changes {
+    list-style: disc;
+    margin: 0;
+    padding: 0 0 0 20px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+
+  .entry-changes li {
+    margin-bottom: 4px;
+  }
+
+  .entry-changes li:last-child {
+    margin-bottom: 0;
+  }
+
+  .more-changes {
+    color: var(--text-secondary);
+    opacity: 0.7;
+    font-style: italic;
+  }
+
+  .changelog-raw-hint {
+    text-align: center;
+    padding: 20px;
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+
+  .changelog-raw-hint p {
+    margin: 0 0 12px 0;
   }
 
   @media (prefers-reduced-motion: reduce) {
