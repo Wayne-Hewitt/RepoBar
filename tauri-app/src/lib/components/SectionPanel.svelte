@@ -22,6 +22,27 @@
   let loading = $state(true);
   let error: string | null = $state(null);
 
+  // Track expanded releases (by release id)
+  let expandedReleases: Set<number> = $state(new Set());
+
+  function toggleReleaseExpanded(releaseId: number, event: MouseEvent) {
+    event.stopPropagation();
+    if (expandedReleases.has(releaseId)) {
+      expandedReleases.delete(releaseId);
+      expandedReleases = new Set(expandedReleases);
+    } else {
+      expandedReleases.add(releaseId);
+      expandedReleases = new Set(expandedReleases);
+    }
+  }
+
+  function formatFileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  }
+
   // Load data when component mounts or section changes
   $effect(() => {
     const currentSection = section;
@@ -419,55 +440,94 @@
       {:else}
         <div class="item-list">
           {#each releases as release}
-            <button class="item" onclick={() => handleItemClick(release.html_url)}>
-              <!-- Avatar -->
-              <div class="item-avatar">
-                {#if release.author?.avatar_url}
-                  <img src={release.author.avatar_url} alt={release.author.login} />
-                {:else}
-                  <div class="avatar-placeholder">
-                    <svg viewBox="0 0 16 16" fill="currentColor">
-                      <path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Z"/>
-                    </svg>
-                  </div>
-                {/if}
-              </div>
-
-              <!-- Content -->
-              <div class="item-content">
-                <div class="item-title">
-                  {#if release.prerelease}<span class="prerelease-badge">Pre</span>{/if}
-                  {release.name || release.tag_name}
-                </div>
-                <div class="item-meta">
-                  <span class="item-tag">{release.tag_name}</span>
-                  {#if release.author}
-                    <span class="item-author">{release.author.login}</span>
+            <div class="release-card" class:expanded={expandedReleases.has(release.id)}>
+              <button class="item" onclick={() => handleItemClick(release.html_url)}>
+                <!-- Avatar -->
+                <div class="item-avatar">
+                  {#if release.author?.avatar_url}
+                    <img src={release.author.avatar_url} alt={release.author.login} />
+                  {:else}
+                    <div class="avatar-placeholder">
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Z"/>
+                      </svg>
+                    </div>
                   {/if}
-                  <span class="item-time">{formatRelativeTime(release.published_at)}</span>
                 </div>
-                {#if release.assets && release.assets.length > 0}
-                  <div class="release-stats">
-                    <span class="stat">
-                      <svg viewBox="0 0 16 16" fill="currentColor">
-                        <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM8 10a.75.75 0 0 1-.75-.75v-5.69L5.53 5.28a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l2.5-2.5a.75.75 0 0 1 1.06 0l2.5 2.5a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L7.75 3.56v5.69a.75.75 0 0 1-.75.75Z"/>
-                      </svg>
-                      {release.assets.length} asset{release.assets.length !== 1 ? 's' : ''}
-                    </span>
-                    <span class="stat">
-                      <svg viewBox="0 0 16 16" fill="currentColor">
-                        <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/>
-                      </svg>
-                      {release.assets.reduce((sum, a) => sum + a.download_count, 0)} downloads
-                    </span>
+
+                <!-- Content -->
+                <div class="item-content">
+                  <div class="item-title">
+                    {#if release.prerelease}<span class="prerelease-badge">Pre</span>{/if}
+                    {release.name || release.tag_name}
+                  </div>
+                  <div class="item-meta">
+                    <span class="item-tag">{release.tag_name}</span>
+                    {#if release.author}
+                      <span class="item-author">{release.author.login}</span>
+                    {/if}
+                    <span class="item-time">{formatRelativeTime(release.published_at)}</span>
+                  </div>
+                  {#if release.assets && release.assets.length > 0}
+                    <div class="release-stats">
+                      <span class="stat">
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM8 10a.75.75 0 0 1-.75-.75v-5.69L5.53 5.28a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l2.5-2.5a.75.75 0 0 1 1.06 0l2.5 2.5a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L7.75 3.56v5.69a.75.75 0 0 1-.75.75Z"/>
+                        </svg>
+                        {release.assets.length} asset{release.assets.length !== 1 ? 's' : ''}
+                      </span>
+                      <span class="stat">
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/>
+                        </svg>
+                        {release.assets.reduce((sum, a) => sum + a.download_count, 0)} downloads
+                      </span>
+                    </div>
+                  {/if}
+                </div>
+
+                <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                  <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+                </svg>
+              </button>
+
+              <!-- Expand/collapse button for assets -->
+              {#if release.assets && release.assets.length > 0}
+                <button
+                  class="expand-assets-btn"
+                  onclick={(e) => toggleReleaseExpanded(release.id, e)}
+                  title={expandedReleases.has(release.id) ? 'Hide assets' : 'Show assets'}
+                >
+                  <svg viewBox="0 0 16 16" fill="currentColor" class:rotated={expandedReleases.has(release.id)}>
+                    <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+                  </svg>
+                  <span>{expandedReleases.has(release.id) ? 'Hide' : 'Show'} assets</span>
+                </button>
+
+                <!-- Assets list (expanded) -->
+                {#if expandedReleases.has(release.id)}
+                  <div class="assets-list">
+                    {#each release.assets as asset}
+                      <button class="asset-item" onclick={() => handleItemClick(asset.browser_download_url)}>
+                        <svg class="asset-icon" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M3.5 1.75v11.5c0 .09.048.173.126.217a.75.75 0 0 1-.752 1.298A1.748 1.748 0 0 1 2 13.25V1.75C2 .784 2.784 0 3.75 0h5.586c.464 0 .909.185 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v8.586A1.75 1.75 0 0 1 12.25 15h-.5a.75.75 0 0 1 0-1.5h.5a.25.25 0 0 0 .25-.25V4.664a.25.25 0 0 0-.073-.177L9.513 1.573a.25.25 0 0 0-.177-.073H3.75a.25.25 0 0 0-.25.25Z"/>
+                          <path d="M7.25 9.75a.75.75 0 0 1 1.5 0v4.19l.72-.72a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734l-1.75 1.75a.75.75 0 0 1-1.06 0l-1.75-1.75a.749.749 0 1 1 1.06-1.06l.72.72V9.75Z"/>
+                        </svg>
+                        <div class="asset-info">
+                          <span class="asset-name">{asset.name}</span>
+                          <span class="asset-meta">
+                            {formatFileSize(asset.size)} · {asset.download_count} downloads
+                          </span>
+                        </div>
+                        <svg class="download-icon" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/>
+                        </svg>
+                      </button>
+                    {/each}
                   </div>
                 {/if}
-              </div>
-
-              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
-                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
-              </svg>
-            </button>
+              {/if}
+            </div>
           {/each}
         </div>
       {/if}
@@ -1094,6 +1154,114 @@
   .review-count svg {
     width: 12px;
     height: 12px;
+  }
+
+  /* Release card with expandable assets */
+  .release-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .release-card .item {
+    flex: 1;
+  }
+
+  .expand-assets-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    margin-left: 42px;
+    background: rgba(255, 255, 255, 0.04);
+    border: none;
+    border-radius: 6px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .expand-assets-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+  }
+
+  .expand-assets-btn svg {
+    width: 12px;
+    height: 12px;
+    transition: transform 0.15s ease;
+  }
+
+  .expand-assets-btn svg.rotated {
+    transform: rotate(90deg);
+  }
+
+  .assets-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-left: 42px;
+    margin-top: 4px;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+  }
+
+  .asset-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text-primary);
+    transition: background-color 0.15s ease;
+  }
+
+  .asset-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .asset-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  .asset-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .asset-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    word-break: break-all;
+  }
+
+  .asset-meta {
+    font-size: 10px;
+    color: var(--text-secondary);
+  }
+
+  .download-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--accent);
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+
+  .asset-item:hover .download-icon {
+    opacity: 1;
   }
 
   /* Discussion styles */
