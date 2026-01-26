@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, TrafficStats } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, TrafficStats, Discussion } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -154,6 +154,14 @@ export async function getUserActivity(username: string, limit: number = 20): Pro
  */
 export async function getTrafficStats(owner: string, repo: string, repoId: number): Promise<TrafficStats> {
   return invoke<TrafficStats>('get_traffic_stats', { owner, repo, repo_id: repoId });
+}
+
+/**
+ * Get discussions for a repository (requires GraphQL API)
+ * Returns empty array if discussions are not enabled for the repo
+ */
+export async function getDiscussions(owner: string, repo: string, limit: number = 10): Promise<Discussion[]> {
+  return invoke<Discussion[]>('get_discussions', { owner, repo, limit });
 }
 
 // ============================================================================

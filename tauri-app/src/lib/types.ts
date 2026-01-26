@@ -291,3 +291,30 @@ export interface TrafficStats {
   clones_uniques: number;
   has_access: boolean;  // false if user doesn't have push access
 }
+
+// GitHub Discussions (GraphQL API)
+export interface DiscussionCategory {
+  name: string;
+  emoji?: string;
+}
+
+export interface DiscussionAuthor {
+  login: string;
+  avatarUrl?: string;
+}
+
+export interface DiscussionComments {
+  totalCount: number;
+}
+
+export interface Discussion {
+  number: number;
+  title: string;
+  url: string;
+  createdAt?: string;
+  updatedAt?: string;
+  author?: DiscussionAuthor;
+  category: DiscussionCategory;
+  comments: DiscussionComments;
+  isAnswered: boolean;
+}

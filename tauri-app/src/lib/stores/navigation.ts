@@ -1,9 +1,9 @@
 import { writable } from 'svelte/store';
 import type { Repository } from '../types';
 
-export type ViewType = 'list' | 'repo-detail' | 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors';
+export type ViewType = 'list' | 'repo-detail' | 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors' | 'discussions';
 
-export type SectionType = 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors';
+export type SectionType = 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors' | 'discussions';
 
 interface NavigationState {
   currentView: ViewType;

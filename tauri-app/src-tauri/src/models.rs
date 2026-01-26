@@ -327,3 +327,76 @@ pub struct TrafficStats {
     pub clones_uniques: i64,
     pub has_access: bool,  // false if user doesn't have push access
 }
+
+// ============================================================================
+// GitHub Discussions (GraphQL API)
+// ============================================================================
+
+/// Discussion category
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiscussionCategory {
+    pub name: String,
+    pub emoji: Option<String>,
+}
+
+/// Discussion author
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiscussionAuthor {
+    pub login: String,
+    #[serde(rename = "avatarUrl")]
+    pub avatar_url: Option<String>,
+}
+
+/// Discussion comments info
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiscussionComments {
+    #[serde(rename = "totalCount")]
+    pub total_count: i64,
+}
+
+/// GitHub Discussion
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Discussion {
+    pub number: i64,
+    pub title: String,
+    pub url: String,
+    #[serde(rename = "createdAt")]
+    pub created_at: Option<String>,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: Option<String>,
+    pub author: Option<DiscussionAuthor>,
+    pub category: DiscussionCategory,
+    pub comments: DiscussionComments,
+    #[serde(rename = "isAnswered")]
+    pub is_answered: bool,
+}
+
+/// GraphQL response for discussions query
+#[derive(Debug, Clone, Deserialize)]
+pub struct DiscussionsGraphQLResponse {
+    pub data: Option<DiscussionsData>,
+    pub errors: Option<Vec<GraphQLError>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DiscussionsData {
+    pub repository: Option<DiscussionsRepository>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DiscussionsRepository {
+    pub discussions: DiscussionsConnection,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DiscussionsConnection {
+    pub nodes: Vec<Discussion>,
+    #[serde(rename = "totalCount")]
+    pub total_count: i64,
+}
+
+/// GraphQL error
+#[derive(Debug, Clone, Deserialize)]
+pub struct GraphQLError {
+    pub message: String,
+}

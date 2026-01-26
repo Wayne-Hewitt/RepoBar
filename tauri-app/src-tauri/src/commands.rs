@@ -1142,3 +1142,96 @@ pub async fn get_traffic_stats(_app: AppHandle, owner: String, repo: String, rep
         has_access: false,
     })
 }
+
+// ============================================================================
+// GitHub Discussions Commands (GraphQL API)
+// ============================================================================
+
+use crate::models::{Discussion, DiscussionsGraphQLResponse};
+
+/// Get discussions for a repository using GraphQL API
+#[tauri::command]
+pub async fn get_discussions(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Discussion>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        // GraphQL query to fetch discussions
+        let query = format!(
+            r#"query {{
+                repository(owner: "{}", name: "{}") {{
+                    discussions(first: {}, orderBy: {{field: UPDATED_AT, direction: DESC}}) {{
+                        totalCount
+                        nodes {{
+                            number
+                            title
+                            url
+                            createdAt
+                            updatedAt
+                            isAnswered
+                            author {{
+                                login
+                                avatarUrl
+                            }}
+                            category {{
+                                name
+                                emoji
+                            }}
+                            comments {{
+                                totalCount
+                            }}
+                        }}
+                    }}
+                }}
+            }}"#,
+            owner, repo, limit
+        );
+
+        // Use gh api graphql
+        let output = gh_command()
+            .args([
+                "api",
+                "graphql",
+                "-f",
+                &format!("query={}", query),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI for discussions: {}", e),
+            })?;
+
+        if !output.status.success() {
+            // Discussions might not be enabled for this repo
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let response: DiscussionsGraphQLResponse = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse discussions response: {}", e),
+            })?;
+
+        // Check for GraphQL errors
+        if let Some(errors) = response.errors {
+            if !errors.is_empty() {
+                // Discussions might not be enabled
+                return Ok(vec![]);
+            }
+        }
+
+        // Extract discussions from response
+        let discussions = response
+            .data
+            .and_then(|d| d.repository)
+            .map(|r| r.discussions.nodes)
+            .unwrap_or_default();
+
+        return Ok(discussions);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
