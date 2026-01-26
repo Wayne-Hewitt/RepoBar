@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{ActivityEvent, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 // Windows: CREATE_NO_WINDOW flag to hide console windows
 #[cfg(windows)]
@@ -808,6 +808,42 @@ pub async fn get_contributors(_app: AppHandle, owner: String, repo: String, limi
             })?;
 
         return Ok(contributors);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
+/// Get user activity events
+#[tauri::command]
+pub async fn get_user_activity(_app: AppHandle, username: String, limit: u32) -> Result<Vec<ActivityEvent>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&username, "username")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let output = gh_command()
+            .args([
+                "api",
+                &format!("users/{}/events?per_page={}", username, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let events: Vec<ActivityEvent> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse activity events: {}", e),
+            })?;
+
+        return Ok(events);
     }
 
     #[cfg(not(target_os = "windows"))]

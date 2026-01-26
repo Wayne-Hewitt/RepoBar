@@ -229,3 +229,25 @@ export interface Contributor {
   html_url: string;
   contributions: number;
 }
+
+// Activity event types
+export interface ActivityActor {
+  id: number;
+  login: string;
+  avatar_url?: string;
+}
+
+export interface ActivityRepo {
+  id: number;
+  name: string;
+  url: string;
+}
+
+export interface ActivityEvent {
+  id: string;
+  type: string;
+  actor: ActivityActor;
+  repo: ActivityRepo;
+  created_at?: string;
+  public: boolean;
+}

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -139,4 +139,11 @@ export async function getBranches(owner: string, repo: string, limit: number = 2
  */
 export async function getContributors(owner: string, repo: string, limit: number = 20): Promise<Contributor[]> {
   return invoke<Contributor[]>('get_contributors', { owner, repo, limit });
+}
+
+/**
+ * Get user activity events
+ */
+export async function getUserActivity(username: string, limit: number = 20): Promise<ActivityEvent[]> {
+  return invoke<ActivityEvent[]>('get_user_activity', { username, limit });
 }

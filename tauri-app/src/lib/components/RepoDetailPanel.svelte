@@ -58,8 +58,8 @@
   // Get CI status label
   function getCIStatusLabel(status: CIStatusType): string {
     switch (status) {
-      case 'success': return 'Passing';
-      case 'failure': return 'Failing';
+      case 'passing': return 'Passing';
+      case 'failing': return 'Failing';
       case 'pending': return 'In Progress';
       default: return 'No runs';
     }

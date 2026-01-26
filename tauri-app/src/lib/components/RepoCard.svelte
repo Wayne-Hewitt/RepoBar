@@ -51,8 +51,8 @@
   // Get CI status dot class
   function getCIStatusDotClass(status: CIStatusType): string {
     switch (status) {
-      case 'success': return 'dot-success';
-      case 'failure': return 'dot-error';
+      case 'passing': return 'dot-success';
+      case 'failing': return 'dot-error';
       case 'pending': return 'dot-warning';
       default: return 'dot-neutral';
     }

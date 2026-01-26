@@ -12,6 +12,7 @@
   import ContributionGraph from '$lib/components/ContributionGraph.svelte';
   import RepoDetailPanel from '$lib/components/RepoDetailPanel.svelte';
   import SectionPanel from '$lib/components/SectionPanel.svelte';
+  import ActivityFeed from '$lib/components/ActivityFeed.svelte';
   import type { WeeklyCommitActivity } from '$lib/types';
 
   let showSettings = $state(false);
@@ -201,6 +202,7 @@
       <!-- List View -->
       <div class="view-panel" class:active={currentView === 'list'} class:hidden={currentView !== 'list'}>
         <Header />
+        <ActivityFeed />
         {#if aggregatedContributions.weeks.length > 0}
           <div class="contribution-section">
             <ContributionGraph

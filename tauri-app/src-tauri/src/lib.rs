@@ -10,7 +10,7 @@ use tauri::{
     Emitter, Manager, WindowEvent, PhysicalPosition, PhysicalSize,
 };
 
-use commands::{check_auth, get_branches, get_ci_status, get_commits, get_contributions, get_contributors, get_issues, get_pr_counts, get_pull_requests, get_releases, get_repos, get_tags, get_user, get_workflow_runs, health_check, logout, open_setup, open_url};
+use commands::{check_auth, get_branches, get_ci_status, get_commits, get_contributions, get_contributors, get_issues, get_pr_counts, get_pull_requests, get_releases, get_repos, get_tags, get_user, get_user_activity, get_workflow_runs, health_check, logout, open_setup, open_url};
 use tray::{get_tray_state, set_tray_state, TrayManager};
 
 /// Get the primary monitor's work area and taskbar position
@@ -199,7 +199,8 @@ pub fn run() {
             get_releases,
             get_tags,
             get_branches,
-            get_contributors
+            get_contributors,
+            get_user_activity
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

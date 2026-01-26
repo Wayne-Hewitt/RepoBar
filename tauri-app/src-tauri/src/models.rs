@@ -264,3 +264,31 @@ pub struct Contributor {
     pub html_url: String,
     pub contributions: i64,
 }
+
+/// Activity event actor
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActivityActor {
+    pub id: i64,
+    pub login: String,
+    pub avatar_url: Option<String>,
+}
+
+/// Activity event repository
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActivityRepo {
+    pub id: i64,
+    pub name: String,
+    pub url: String,
+}
+
+/// GitHub Activity Event (from /users/:username/events)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActivityEvent {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub event_type: String,
+    pub actor: ActivityActor,
+    pub repo: ActivityRepo,
+    pub created_at: Option<String>,
+    pub public: bool,
+}
