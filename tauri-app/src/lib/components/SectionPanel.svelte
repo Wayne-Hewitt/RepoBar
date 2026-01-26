@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { Repository, Issue, PullRequest, Commit } from '$lib/types';
-  import { getIssues, getPullRequests, getCommits, openUrl } from '$lib/api';
-  import { navigationStore } from '$lib/stores/navigation';
+  import type { Repository, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor } from '$lib/types';
+  import { getIssues, getPullRequests, getCommits, getWorkflowRuns, getReleases, getTags, getBranches, getContributors, openUrl } from '$lib/api';
+  import { navigationStore, type SectionType } from '$lib/stores/navigation';
 
   interface Props {
     repo: Repository;
-    section: 'issues' | 'prs' | 'commits';
+    section: SectionType;
   }
 
   let { repo, section }: Props = $props();
@@ -13,6 +13,11 @@
   let issues: Issue[] = $state([]);
   let pullRequests: PullRequest[] = $state([]);
   let commits: Commit[] = $state([]);
+  let workflowRuns: WorkflowRun[] = $state([]);
+  let releases: Release[] = $state([]);
+  let tags: Tag[] = $state([]);
+  let branches: Branch[] = $state([]);
+  let contributors: Contributor[] = $state([]);
   let loading = $state(true);
   let error: string | null = $state(null);
 
@@ -36,6 +41,21 @@
         } else if (currentSection === 'commits') {
           const data = await getCommits(owner, name, 20);
           if (!cancelled) commits = data;
+        } else if (currentSection === 'ci-runs') {
+          const data = await getWorkflowRuns(owner, name, 20);
+          if (!cancelled) workflowRuns = data;
+        } else if (currentSection === 'releases') {
+          const data = await getReleases(owner, name, 20);
+          if (!cancelled) releases = data;
+        } else if (currentSection === 'tags') {
+          const data = await getTags(owner, name, 30);
+          if (!cancelled) tags = data;
+        } else if (currentSection === 'branches') {
+          const data = await getBranches(owner, name, 30);
+          if (!cancelled) branches = data;
+        } else if (currentSection === 'contributors') {
+          const data = await getContributors(owner, name, 30);
+          if (!cancelled) contributors = data;
         }
       } catch (err) {
         console.error(`Failed to load ${currentSection}:`, err);
@@ -65,7 +85,17 @@
   }
 
   async function handleViewAll() {
-    const sectionPath = section === 'prs' ? 'pulls' : section;
+    const sectionPaths: Record<SectionType, string> = {
+      issues: 'issues',
+      prs: 'pulls',
+      commits: 'commits',
+      'ci-runs': 'actions',
+      releases: 'releases',
+      tags: 'tags',
+      branches: 'branches',
+      contributors: 'graphs/contributors',
+    };
+    const sectionPath = sectionPaths[section];
     try {
       await openUrl(`${repo.html_url}/${sectionPath}`);
     } catch (err) {
@@ -112,17 +142,29 @@
     return luminance > 0.5 ? '#000000' : '#ffffff';
   }
 
-  const sectionTitle = $derived({
+  const sectionTitles: Record<SectionType, string> = {
     issues: 'Open Issues',
     prs: 'Pull Requests',
     commits: 'Recent Commits',
-  }[section]);
+    'ci-runs': 'CI Runs',
+    releases: 'Releases',
+    tags: 'Tags',
+    branches: 'Branches',
+    contributors: 'Contributors',
+  };
+  const sectionTitle = $derived(sectionTitles[section]);
 
-  const sectionIcon = $derived({
+  const sectionIcons: Record<SectionType, string> = {
     issues: 'M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z',
     prs: 'M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z',
     commits: 'M11.93 8.5a4.002 4.002 0 0 1-7.86 0H.75a.75.75 0 0 1 0-1.5h3.32a4.002 4.002 0 0 1 7.86 0h3.32a.75.75 0 0 1 0 1.5Zm-1.43-.75a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z',
-  }[section]);
+    'ci-runs': 'M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z',
+    releases: 'M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z',
+    tags: 'M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z',
+    branches: 'M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z',
+    contributors: 'M2 5.5a3.5 3.5 0 1 1 5.898 2.549 5.508 5.508 0 0 1 3.034 4.084.75.75 0 1 1-1.482.235 4 4 0 0 0-7.9 0 .75.75 0 0 1-1.482-.236A5.507 5.507 0 0 1 3.102 8.05 3.493 3.493 0 0 1 2 5.5ZM11 4a3.001 3.001 0 0 1 2.22 5.018 5.01 5.01 0 0 1 2.56 3.012.749.749 0 0 1-.885.954.752.752 0 0 1-.549-.514 3.507 3.507 0 0 0-2.522-2.372.75.75 0 0 1-.574-.73v-.352a.75.75 0 0 1 .416-.672A1.5 1.5 0 0 0 11 5.5.75.75 0 0 1 11 4Zm-5.5-.5a2 2 0 1 0-.001 3.999A2 2 0 0 0 5.5 3.5Z',
+  };
+  const sectionIcon = $derived(sectionIcons[section]);
 </script>
 
 <div class="panel">
@@ -272,6 +314,205 @@
                     <span class="item-author">{commit.commit.author.name}</span>
                   {/if}
                   <span class="item-time">{formatRelativeTime(commit.commit.author?.date)}</span>
+                </div>
+              </div>
+
+              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+              </svg>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {:else if section === 'ci-runs'}
+      {#if workflowRuns.length === 0}
+        <div class="empty-state">No CI runs</div>
+      {:else}
+        <div class="item-list">
+          {#each workflowRuns as run}
+            <button class="item" onclick={() => handleItemClick(run.html_url)}>
+              <!-- Status dot -->
+              <div class="item-avatar ci-status-icon" class:status-success={run.conclusion === 'success'} class:status-failure={run.conclusion === 'failure'} class:status-pending={run.status === 'in_progress' || run.status === 'queued'} class:status-cancelled={run.conclusion === 'cancelled'}>
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                  {#if run.conclusion === 'success'}
+                    <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
+                  {:else if run.conclusion === 'failure'}
+                    <path fill-rule="evenodd" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
+                  {:else}
+                    <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"/>
+                  {/if}
+                </svg>
+              </div>
+
+              <!-- Content -->
+              <div class="item-content">
+                <div class="item-title">{run.name || 'Workflow'}</div>
+                <div class="item-meta">
+                  {#if run.head_branch}
+                    <span class="item-branch">{run.head_branch}</span>
+                  {/if}
+                  {#if run.event}
+                    <span class="item-event">{run.event}</span>
+                  {/if}
+                  <span class="item-time">{formatRelativeTime(run.created_at)}</span>
+                </div>
+              </div>
+
+              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+              </svg>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {:else if section === 'releases'}
+      {#if releases.length === 0}
+        <div class="empty-state">No releases</div>
+      {:else}
+        <div class="item-list">
+          {#each releases as release}
+            <button class="item" onclick={() => handleItemClick(release.html_url)}>
+              <!-- Avatar -->
+              <div class="item-avatar">
+                {#if release.author?.avatar_url}
+                  <img src={release.author.avatar_url} alt={release.author.login} />
+                {:else}
+                  <div class="avatar-placeholder">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Z"/>
+                    </svg>
+                  </div>
+                {/if}
+              </div>
+
+              <!-- Content -->
+              <div class="item-content">
+                <div class="item-title">
+                  {#if release.prerelease}<span class="prerelease-badge">Pre</span>{/if}
+                  {release.name || release.tag_name}
+                </div>
+                <div class="item-meta">
+                  <span class="item-tag">{release.tag_name}</span>
+                  {#if release.author}
+                    <span class="item-author">{release.author.login}</span>
+                  {/if}
+                  <span class="item-time">{formatRelativeTime(release.published_at)}</span>
+                </div>
+                {#if release.assets && release.assets.length > 0}
+                  <div class="release-stats">
+                    <span class="stat">
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM8 10a.75.75 0 0 1-.75-.75v-5.69L5.53 5.28a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l2.5-2.5a.75.75 0 0 1 1.06 0l2.5 2.5a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L7.75 3.56v5.69a.75.75 0 0 1-.75.75Z"/>
+                      </svg>
+                      {release.assets.length} asset{release.assets.length !== 1 ? 's' : ''}
+                    </span>
+                    <span class="stat">
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/>
+                      </svg>
+                      {release.assets.reduce((sum, a) => sum + a.download_count, 0)} downloads
+                    </span>
+                  </div>
+                {/if}
+              </div>
+
+              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+              </svg>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {:else if section === 'tags'}
+      {#if tags.length === 0}
+        <div class="empty-state">No tags</div>
+      {:else}
+        <div class="item-list">
+          {#each tags as tag}
+            <button class="item" onclick={() => handleItemClick(`${repo.html_url}/releases/tag/${tag.name}`)}>
+              <!-- Tag icon -->
+              <div class="item-avatar tag-icon">
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/>
+                </svg>
+              </div>
+
+              <!-- Content -->
+              <div class="item-content">
+                <div class="item-title mono">{tag.name}</div>
+                <div class="item-meta">
+                  <span class="item-sha">{tag.commit.sha.slice(0, 7)}</span>
+                </div>
+              </div>
+
+              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+              </svg>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {:else if section === 'branches'}
+      {#if branches.length === 0}
+        <div class="empty-state">No branches</div>
+      {:else}
+        <div class="item-list">
+          {#each branches as branch}
+            <button class="item" onclick={() => handleItemClick(`${repo.html_url}/tree/${branch.name}`)}>
+              <!-- Branch icon -->
+              <div class="item-avatar branch-icon">
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/>
+                </svg>
+              </div>
+
+              <!-- Content -->
+              <div class="item-content">
+                <div class="item-title">
+                  {#if branch.protected}
+                    <svg class="protected-icon" viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z"/>
+                    </svg>
+                  {/if}
+                  {branch.name}
+                </div>
+                <div class="item-meta">
+                  <span class="item-sha">{branch.commit.sha.slice(0, 7)}</span>
+                </div>
+              </div>
+
+              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+              </svg>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {:else if section === 'contributors'}
+      {#if contributors.length === 0}
+        <div class="empty-state">No contributors</div>
+      {:else}
+        <div class="item-list">
+          {#each contributors as contributor}
+            <button class="item" onclick={() => handleItemClick(contributor.html_url)}>
+              <!-- Avatar -->
+              <div class="item-avatar">
+                {#if contributor.avatar_url}
+                  <img src={contributor.avatar_url} alt={contributor.login} />
+                {:else}
+                  <div class="avatar-placeholder">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/>
+                    </svg>
+                  </div>
+                {/if}
+              </div>
+
+              <!-- Content -->
+              <div class="item-content">
+                <div class="item-title">{contributor.login}</div>
+                <div class="item-meta">
+                  <span class="contribution-count">{contributor.contributions} contribution{contributor.contributions !== 1 ? 's' : ''}</span>
                 </div>
               </div>
 
@@ -574,6 +815,136 @@
   .view-all-btn svg {
     width: 12px;
     height: 12px;
+  }
+
+  /* CI Status icon styles */
+  .item-avatar.ci-status-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .item-avatar.ci-status-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .item-avatar.ci-status-icon.status-success {
+    background: rgba(46, 160, 67, 0.2);
+  }
+
+  .item-avatar.ci-status-icon.status-success svg {
+    color: var(--status-success);
+  }
+
+  .item-avatar.ci-status-icon.status-failure {
+    background: rgba(248, 81, 73, 0.2);
+  }
+
+  .item-avatar.ci-status-icon.status-failure svg {
+    color: var(--status-error);
+  }
+
+  .item-avatar.ci-status-icon.status-pending {
+    background: rgba(210, 153, 34, 0.2);
+  }
+
+  .item-avatar.ci-status-icon.status-pending svg {
+    color: var(--status-warning);
+  }
+
+  .item-avatar.ci-status-icon.status-cancelled {
+    background: rgba(110, 118, 129, 0.2);
+  }
+
+  .item-avatar.ci-status-icon.status-cancelled svg {
+    color: var(--text-secondary);
+  }
+
+  .item-branch {
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+  }
+
+  .item-event {
+    color: var(--text-secondary);
+    opacity: 0.8;
+  }
+
+  .item-tag {
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+  }
+
+  /* Prerelease badge */
+  .prerelease-badge {
+    display: inline-block;
+    background: rgba(210, 153, 34, 0.3);
+    color: var(--status-warning);
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-right: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  /* Release stats */
+  .release-stats {
+    display: flex;
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .release-stats .stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .release-stats .stat svg {
+    width: 12px;
+    height: 12px;
+    opacity: 0.7;
+  }
+
+  /* Tag and branch icons */
+  .item-avatar.tag-icon,
+  .item-avatar.branch-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .item-avatar.tag-icon svg,
+  .item-avatar.branch-icon svg {
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+  }
+
+  /* Monospace title */
+  .item-title.mono {
+    font-family: var(--font-mono);
+  }
+
+  /* Protected branch icon */
+  .protected-icon {
+    width: 12px;
+    height: 12px;
+    color: var(--status-warning);
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  /* Contribution count */
+  .contribution-count {
+    color: var(--text-secondary);
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -185,3 +185,68 @@ pub struct CommitAuthor {
     pub email: Option<String>,
     pub date: Option<String>,
 }
+
+/// Release asset
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReleaseAsset {
+    pub id: i64,
+    pub name: String,
+    pub size: i64,
+    pub download_count: i64,
+    pub browser_download_url: String,
+}
+
+/// GitHub Release
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Release {
+    pub id: i64,
+    pub tag_name: String,
+    pub name: Option<String>,
+    pub body: Option<String>,
+    pub html_url: String,
+    pub draft: bool,
+    pub prerelease: bool,
+    pub created_at: Option<String>,
+    pub published_at: Option<String>,
+    pub author: Option<IssueUser>,
+    pub assets: Option<Vec<ReleaseAsset>>,
+}
+
+/// Git Tag
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Tag {
+    pub name: String,
+    pub commit: TagCommit,
+}
+
+/// Tag commit reference
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TagCommit {
+    pub sha: String,
+    pub url: String,
+}
+
+/// Git Branch
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Branch {
+    pub name: String,
+    pub commit: BranchCommit,
+    pub protected: bool,
+}
+
+/// Branch commit reference
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BranchCommit {
+    pub sha: String,
+    pub url: String,
+}
+
+/// Repository Contributor
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Contributor {
+    pub id: i64,
+    pub login: String,
+    pub avatar_url: Option<String>,
+    pub html_url: String,
+    pub contributions: i64,
+}

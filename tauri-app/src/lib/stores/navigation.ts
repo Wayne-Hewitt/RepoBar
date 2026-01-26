@@ -1,7 +1,9 @@
 import { writable } from 'svelte/store';
 import type { Repository } from '../types';
 
-export type ViewType = 'list' | 'repo-detail' | 'issues' | 'prs' | 'commits';
+export type ViewType = 'list' | 'repo-detail' | 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors';
+
+export type SectionType = 'issues' | 'prs' | 'commits' | 'ci-runs' | 'releases' | 'tags' | 'branches' | 'contributors';
 
 interface NavigationState {
   currentView: ViewType;
@@ -34,9 +36,9 @@ function createNavigationStore() {
     },
 
     /**
-     * Navigate to a section (issues, prs, commits)
+     * Navigate to a section (issues, prs, commits, ci-runs, releases, tags, branches, contributors)
      */
-    openSection(section: 'issues' | 'prs' | 'commits'): void {
+    openSection(section: SectionType): void {
       update(state => ({
         ...state,
         currentView: section,

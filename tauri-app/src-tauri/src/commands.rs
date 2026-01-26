@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{AuthStatus, CIStatus, Commit, ContributionData, HealthStatus, Issue, PRCounts, PullRequest, Repository, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 // Windows: CREATE_NO_WINDOW flag to hide console windows
 #[cfg(windows)]
@@ -592,6 +592,43 @@ pub async fn get_pull_requests(_app: AppHandle, owner: String, repo: String, lim
     Ok(vec![])
 }
 
+/// Get workflow runs (CI runs) for a repository
+#[tauri::command]
+pub async fn get_workflow_runs(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<crate::models::WorkflowRun>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let output = gh_command()
+            .args([
+                "api",
+                &format!("repos/{}/{}/actions/runs?per_page={}", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let response: WorkflowRunsResponse = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse workflow runs: {}", e),
+            })?;
+
+        return Ok(response.workflow_runs);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
 /// Get recent commits for a repository
 #[tauri::command]
 pub async fn get_commits(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Commit>, RepoBarError> {
@@ -623,6 +660,154 @@ pub async fn get_commits(_app: AppHandle, owner: String, repo: String, limit: u3
             })?;
 
         return Ok(commits);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
+/// Get releases for a repository
+#[tauri::command]
+pub async fn get_releases(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Release>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let output = gh_command()
+            .args([
+                "api",
+                &format!("repos/{}/{}/releases?per_page={}", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let releases: Vec<Release> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse releases: {}", e),
+            })?;
+
+        return Ok(releases);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
+/// Get tags for a repository
+#[tauri::command]
+pub async fn get_tags(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Tag>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let output = gh_command()
+            .args([
+                "api",
+                &format!("repos/{}/{}/tags?per_page={}", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let tags: Vec<Tag> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse tags: {}", e),
+            })?;
+
+        return Ok(tags);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
+/// Get branches for a repository
+#[tauri::command]
+pub async fn get_branches(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Branch>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let output = gh_command()
+            .args([
+                "api",
+                &format!("repos/{}/{}/branches?per_page={}", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let branches: Vec<Branch> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse branches: {}", e),
+            })?;
+
+        return Ok(branches);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(vec![])
+}
+
+/// Get contributors for a repository
+#[tauri::command]
+pub async fn get_contributors(_app: AppHandle, owner: String, repo: String, limit: u32) -> Result<Vec<Contributor>, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let output = gh_command()
+            .args([
+                "api",
+                &format!("repos/{}/{}/contributors?per_page={}", owner, repo, limit),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI: {}", e),
+            })?;
+
+        if !output.status.success() {
+            return Ok(vec![]);
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let contributors: Vec<Contributor> = serde_json::from_str(&stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse contributors: {}", e),
+            })?;
+
+        return Ok(contributors);
     }
 
     #[cfg(not(target_os = "windows"))]

@@ -220,8 +220,8 @@
         </div>
       {/if}
 
-      <!-- Section Views (Issues, PRs, Commits) -->
-      {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits') && selectedRepo}
+      <!-- Section Views (Issues, PRs, Commits, CI Runs, Releases, Tags, Branches, Contributors) -->
+      {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits' || currentView === 'ci-runs' || currentView === 'releases' || currentView === 'tags' || currentView === 'branches' || currentView === 'contributors') && selectedRepo}
         <div class="view-panel slide-in">
           <SectionPanel repo={selectedRepo} section={currentView} />
         </div>
