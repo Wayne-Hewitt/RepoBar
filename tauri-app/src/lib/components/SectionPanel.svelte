@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Repository, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, Discussion, ChangelogInfo } from '$lib/types';
-  import { getIssues, getPullRequests, getCommits, getWorkflowRuns, getReleases, getTags, getBranches, getContributors, getDiscussions, getChangelog, openUrl } from '$lib/api';
+  import { getIssues, getPullRequests, getCommits, getWorkflowRuns, getReleases, getTags, getBranches, getContributors, getDiscussions, getChangelog, openUrl, closeIssue, reopenIssue, approvePR, closePR, reopenPR } from '$lib/api';
   import { navigationStore, type SectionType } from '$lib/stores/navigation';
 
   interface Props {
@@ -22,6 +22,12 @@
   let changelog: ChangelogInfo | null = $state(null);
   let loading = $state(true);
   let error: string | null = $state(null);
+
+  // Quick actions state
+  let hoveredIssueId: number | null = $state(null);
+  let hoveredPRId: number | null = $state(null);
+  let quickActionLoading: number | null = $state(null);
+  let quickActionError: string | null = $state(null);
 
   // Filter state for issues
   type IssueStateFilter = 'open' | 'closed' | 'all';
@@ -156,6 +162,138 @@
 
   function handlePRClick(pr: PullRequest) {
     navigationStore.openPRDetail(pr);
+  }
+
+  // Quick action handlers for issues
+  async function handleQuickCloseIssue(issue: Issue, event: MouseEvent) {
+    event.stopPropagation();
+    if (quickActionLoading !== null) return;
+
+    quickActionLoading = issue.id;
+    quickActionError = null;
+    const [owner, name] = repo.full_name.split('/');
+
+    try {
+      const result = await closeIssue(owner, name, issue.number);
+      if (result.success) {
+        // Update the issue state locally
+        issues = issues.map(i => i.id === issue.id ? { ...i, state: 'closed' } : i);
+      } else {
+        quickActionError = result.message;
+      }
+    } catch (err) {
+      quickActionError = err instanceof Error ? err.message : 'Failed to close issue';
+    } finally {
+      quickActionLoading = null;
+    }
+  }
+
+  async function handleQuickReopenIssue(issue: Issue, event: MouseEvent) {
+    event.stopPropagation();
+    if (quickActionLoading !== null) return;
+
+    quickActionLoading = issue.id;
+    quickActionError = null;
+    const [owner, name] = repo.full_name.split('/');
+
+    try {
+      const result = await reopenIssue(owner, name, issue.number);
+      if (result.success) {
+        // Update the issue state locally
+        issues = issues.map(i => i.id === issue.id ? { ...i, state: 'open' } : i);
+      } else {
+        quickActionError = result.message;
+      }
+    } catch (err) {
+      quickActionError = err instanceof Error ? err.message : 'Failed to reopen issue';
+    } finally {
+      quickActionLoading = null;
+    }
+  }
+
+  // Quick action handlers for PRs
+  async function handleQuickApprovePR(pr: PullRequest, event: MouseEvent) {
+    event.stopPropagation();
+    if (quickActionLoading !== null) return;
+
+    quickActionLoading = pr.id;
+    quickActionError = null;
+    const [owner, name] = repo.full_name.split('/');
+
+    try {
+      const result = await approvePR(owner, name, pr.number);
+      if (!result.success) {
+        quickActionError = result.message;
+      }
+    } catch (err) {
+      quickActionError = err instanceof Error ? err.message : 'Failed to approve PR';
+    } finally {
+      quickActionLoading = null;
+    }
+  }
+
+  async function handleQuickClosePR(pr: PullRequest, event: MouseEvent) {
+    event.stopPropagation();
+    if (quickActionLoading !== null) return;
+
+    quickActionLoading = pr.id;
+    quickActionError = null;
+    const [owner, name] = repo.full_name.split('/');
+
+    try {
+      const result = await closePR(owner, name, pr.number);
+      if (result.success) {
+        // Update the PR state locally
+        pullRequests = pullRequests.map(p => p.id === pr.id ? { ...p, state: 'closed' } : p);
+      } else {
+        quickActionError = result.message;
+      }
+    } catch (err) {
+      quickActionError = err instanceof Error ? err.message : 'Failed to close PR';
+    } finally {
+      quickActionLoading = null;
+    }
+  }
+
+  async function handleQuickReopenPR(pr: PullRequest, event: MouseEvent) {
+    event.stopPropagation();
+    if (quickActionLoading !== null) return;
+
+    quickActionLoading = pr.id;
+    quickActionError = null;
+    const [owner, name] = repo.full_name.split('/');
+
+    try {
+      const result = await reopenPR(owner, name, pr.number);
+      if (result.success) {
+        // Update the PR state locally
+        pullRequests = pullRequests.map(p => p.id === pr.id ? { ...p, state: 'open' } : p);
+      } else {
+        quickActionError = result.message;
+      }
+    } catch (err) {
+      quickActionError = err instanceof Error ? err.message : 'Failed to reopen PR';
+    } finally {
+      quickActionLoading = null;
+    }
+  }
+
+  async function handleCopyUrl(url: string, event: MouseEvent) {
+    event.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (err) {
+      console.error('Failed to copy URL:', err);
+    }
+  }
+
+  async function handleOpenInBrowser(url: string, event: MouseEvent) {
+    event.stopPropagation();
+    try {
+      await openUrl(url);
+    } catch (err) {
+      console.error('Failed to open URL:', err);
+    }
   }
 
   async function handleViewAll() {
@@ -293,61 +431,131 @@
         <span class="filter-count">{filteredIssues.length} of {issues.length}</span>
       </div>
 
+      <!-- Quick action error display -->
+      {#if quickActionError}
+        <div class="quick-action-error">
+          <span>{quickActionError}</span>
+          <button class="dismiss-error" onclick={() => quickActionError = null} aria-label="Dismiss error">×</button>
+        </div>
+      {/if}
+
       {#if filteredIssues.length === 0}
         <div class="empty-state">No {issueStateFilter === 'all' ? '' : issueStateFilter} issues</div>
       {:else}
         <div class="item-list">
           {#each filteredIssues as issue}
-            <button class="item" onclick={() => handleIssueClick(issue)}>
-              <!-- Avatar -->
-              <div class="item-avatar">
-                {#if issue.user?.avatar_url}
-                  <img src={issue.user.avatar_url} alt={issue.user.login} />
-                {:else}
-                  <div class="avatar-placeholder">
-                    <svg viewBox="0 0 16 16" fill="currentColor">
-                      <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/>
-                    </svg>
-                  </div>
-                {/if}
-              </div>
-
-              <!-- Content -->
-              <div class="item-content">
-                <div class="item-title">{issue.title}</div>
-                <div class="item-meta">
-                  <span class="item-number">#{issue.number}</span>
-                  {#if issue.user}
-                    <span class="item-author">{issue.user.login}</span>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              class="item-wrapper"
+              onmouseenter={() => hoveredIssueId = issue.id}
+              onmouseleave={() => hoveredIssueId = null}
+            >
+              <button class="item" onclick={() => handleIssueClick(issue)}>
+                <!-- Avatar -->
+                <div class="item-avatar">
+                  {#if issue.user?.avatar_url}
+                    <img src={issue.user.avatar_url} alt={issue.user.login} />
+                  {:else}
+                    <div class="avatar-placeholder">
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/>
+                      </svg>
+                    </div>
                   {/if}
-                  <span class="item-time">{formatRelativeTime(issue.updated_at)}</span>
                 </div>
-                {#if issue.labels && issue.labels.length > 0}
-                  <div class="labels">
-                    {#each issue.labels.slice(0, 4) as label}
-                      <span class="label" style="--label-color: #{label.color || '666'}">
-                        <span class="label-dot"></span>
-                        {label.name}
-                      </span>
-                    {/each}
+
+                <!-- Content -->
+                <div class="item-content">
+                  <div class="item-title">{issue.title}</div>
+                  <div class="item-meta">
+                    <span class="item-number">#{issue.number}</span>
+                    {#if issue.user}
+                      <span class="item-author">{issue.user.login}</span>
+                    {/if}
+                    <span class="item-time">{formatRelativeTime(issue.updated_at)}</span>
+                  </div>
+                  {#if issue.labels && issue.labels.length > 0}
+                    <div class="labels">
+                      {#each issue.labels.slice(0, 4) as label}
+                        <span class="label" style="--label-color: #{label.color || '666'}">
+                          <span class="label-dot"></span>
+                          {label.name}
+                        </span>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+
+                <!-- Comment count (hidden when hovering) -->
+                {#if issue.comments && issue.comments > 0 && hoveredIssueId !== issue.id}
+                  <div class="comment-count">
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>
+                    </svg>
+                    {issue.comments}
                   </div>
                 {/if}
-              </div>
 
-              <!-- Comment count -->
-              {#if issue.comments && issue.comments > 0}
-                <div class="comment-count">
-                  <svg viewBox="0 0 16 16" fill="currentColor">
-                    <path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>
+                {#if hoveredIssueId !== issue.id}
+                  <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                    <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
                   </svg>
-                  {issue.comments}
+                {/if}
+              </button>
+
+              <!-- Quick actions (visible on hover, positioned absolutely) -->
+              {#if hoveredIssueId === issue.id}
+                <div class="quick-actions">
+                  {#if quickActionLoading === issue.id}
+                    <span class="spinner small" role="status" aria-label="Loading"></span>
+                  {:else}
+                    {#if issue.state === 'open'}
+                      <button
+                        class="quick-action-btn close"
+                        onclick={(e) => handleQuickCloseIssue(issue, e)}
+                        aria-label="Close issue"
+                        title="Close issue"
+                      >
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.751.751 0 0 0-.018-1.042.751.751 0 0 0-1.042-.018L6.75 9.19 5.28 7.72a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042l2 2a.75.75 0 0 0 1.06 0Z"/>
+                        </svg>
+                      </button>
+                    {:else}
+                      <button
+                        class="quick-action-btn reopen"
+                        onclick={(e) => handleQuickReopenIssue(issue, e)}
+                        aria-label="Reopen issue"
+                        title="Reopen issue"
+                      >
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/>
+                        </svg>
+                      </button>
+                    {/if}
+                    <button
+                      class="quick-action-btn"
+                      onclick={(e) => handleCopyUrl(issue.html_url, e)}
+                      aria-label="Copy URL"
+                      title="Copy URL"
+                    >
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>
+                      </svg>
+                    </button>
+                    <button
+                      class="quick-action-btn"
+                      onclick={(e) => handleOpenInBrowser(issue.html_url, e)}
+                      aria-label="Open in browser"
+                      title="Open in browser"
+                    >
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/>
+                      </svg>
+                    </button>
+                  {/if}
                 </div>
               {/if}
-
-              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
-                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
-              </svg>
-            </button>
+            </div>
           {/each}
         </div>
       {/if}
@@ -396,85 +604,165 @@
         <span class="filter-count">{filteredPRs.length} of {pullRequests.length}</span>
       </div>
 
+      <!-- Quick action error display -->
+      {#if quickActionError}
+        <div class="quick-action-error">
+          <span>{quickActionError}</span>
+          <button class="dismiss-error" onclick={() => quickActionError = null} aria-label="Dismiss error">×</button>
+        </div>
+      {/if}
+
       {#if filteredPRs.length === 0}
         <div class="empty-state">No matching pull requests</div>
       {:else}
         <div class="item-list">
           {#each filteredPRs as pr}
-            <button class="item" onclick={() => handlePRClick(pr)}>
-              <!-- Avatar -->
-              <div class="item-avatar">
-                {#if pr.user?.avatar_url}
-                  <img src={pr.user.avatar_url} alt={pr.user.login} />
-                {:else}
-                  <div class="avatar-placeholder">
-                    <svg viewBox="0 0 16 16" fill="currentColor">
-                      <path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Z"/>
-                    </svg>
-                  </div>
-                {/if}
-              </div>
-
-              <!-- Content -->
-              <div class="item-content">
-                <div class="item-title">
-                  {#if pr.draft}<span class="draft-badge">Draft</span>{/if}
-                  {pr.title}
-                </div>
-                <div class="item-meta">
-                  <span class="item-number">#{pr.number}</span>
-                  {#if pr.user}
-                    <span class="item-author">{pr.user.login}</span>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              class="item-wrapper"
+              onmouseenter={() => hoveredPRId = pr.id}
+              onmouseleave={() => hoveredPRId = null}
+            >
+              <button class="item" onclick={() => handlePRClick(pr)}>
+                <!-- Avatar -->
+                <div class="item-avatar">
+                  {#if pr.user?.avatar_url}
+                    <img src={pr.user.avatar_url} alt={pr.user.login} />
+                  {:else}
+                    <div class="avatar-placeholder">
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Z"/>
+                      </svg>
+                    </div>
                   {/if}
-                  <span class="item-time">{formatRelativeTime(pr.updated_at)}</span>
                 </div>
-                <!-- Branch info -->
-                {#if pr.head && pr.base}
-                  <div class="branch-info">
-                    <span class="branch-name">{pr.head.ref}</span>
-                    <svg class="branch-arrow" viewBox="0 0 16 16" fill="currentColor">
-                      <path fill-rule="evenodd" d="M8.22 2.97a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l2.97-2.97H3.75a.75.75 0 0 1 0-1.5h7.44L8.22 4.03a.75.75 0 0 1 0-1.06Z"/>
-                    </svg>
-                    <span class="branch-name">{pr.base.ref}</span>
-                  </div>
-                {/if}
-                <!-- Labels -->
-                {#if pr.labels && pr.labels.length > 0}
-                  <div class="labels">
-                    {#each pr.labels.slice(0, 4) as label}
-                      <span class="label" style="--label-color: #{label.color || '666'}">
-                        <span class="label-dot"></span>
-                        {label.name}
-                      </span>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
 
-              <!-- Comment counts -->
-              <div class="pr-stats">
-                {#if pr.review_comments && pr.review_comments > 0}
-                  <div class="review-count" title="Review comments">
-                    <svg viewBox="0 0 16 16" fill="currentColor">
-                      <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
-                    </svg>
-                    {pr.review_comments}
+                <!-- Content -->
+                <div class="item-content">
+                  <div class="item-title">
+                    {#if pr.draft}<span class="draft-badge">Draft</span>{/if}
+                    {pr.title}
                   </div>
-                {/if}
-                {#if pr.comments && pr.comments > 0}
-                  <div class="comment-count" title="Comments">
-                    <svg viewBox="0 0 16 16" fill="currentColor">
-                      <path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>
-                    </svg>
-                    {pr.comments}
+                  <div class="item-meta">
+                    <span class="item-number">#{pr.number}</span>
+                    {#if pr.user}
+                      <span class="item-author">{pr.user.login}</span>
+                    {/if}
+                    <span class="item-time">{formatRelativeTime(pr.updated_at)}</span>
                   </div>
-                {/if}
-              </div>
+                  <!-- Branch info -->
+                  {#if pr.head && pr.base}
+                    <div class="branch-info">
+                      <span class="branch-name">{pr.head.ref}</span>
+                      <svg class="branch-arrow" viewBox="0 0 16 16" fill="currentColor">
+                        <path fill-rule="evenodd" d="M8.22 2.97a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l2.97-2.97H3.75a.75.75 0 0 1 0-1.5h7.44L8.22 4.03a.75.75 0 0 1 0-1.06Z"/>
+                      </svg>
+                      <span class="branch-name">{pr.base.ref}</span>
+                    </div>
+                  {/if}
+                  <!-- Labels -->
+                  {#if pr.labels && pr.labels.length > 0}
+                    <div class="labels">
+                      {#each pr.labels.slice(0, 4) as label}
+                        <span class="label" style="--label-color: #{label.color || '666'}">
+                          <span class="label-dot"></span>
+                          {label.name}
+                        </span>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
 
-              <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
-                <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
-              </svg>
-            </button>
+                <!-- Comment counts and chevron (hidden when hovering) -->
+                {#if hoveredPRId !== pr.id}
+                  <div class="pr-stats">
+                    {#if pr.review_comments && pr.review_comments > 0}
+                      <div class="review-count" title="Review comments">
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
+                        </svg>
+                        {pr.review_comments}
+                      </div>
+                    {/if}
+                    {#if pr.comments && pr.comments > 0}
+                      <div class="comment-count" title="Comments">
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>
+                        </svg>
+                        {pr.comments}
+                      </div>
+                    {/if}
+                  </div>
+                  <svg class="item-chevron" viewBox="0 0 16 16" fill="currentColor">
+                    <path fill-rule="evenodd" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"/>
+                  </svg>
+                {/if}
+              </button>
+              <!-- Quick actions (visible on hover, outside button to avoid nesting) -->
+              {#if hoveredPRId === pr.id}
+                <div class="quick-actions">
+                  {#if quickActionLoading === pr.id}
+                    <span class="spinner small" role="status" aria-label="Loading"></span>
+                  {:else}
+                    {#if pr.state === 'open' && !pr.merged_at && !pr.draft}
+                      <button
+                        class="quick-action-btn approve"
+                        onclick={(e) => handleQuickApprovePR(pr, e)}
+                        aria-label="Approve PR"
+                        title="Approve PR"
+                      >
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path fill-rule="evenodd" d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
+                        </svg>
+                      </button>
+                    {/if}
+                    {#if pr.state === 'open' && !pr.merged_at}
+                      <button
+                        class="quick-action-btn close"
+                        onclick={(e) => handleQuickClosePR(pr, e)}
+                        aria-label="Close PR"
+                        title="Close PR"
+                      >
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
+                        </svg>
+                      </button>
+                    {:else if pr.state === 'closed' && !pr.merged_at}
+                      <button
+                        class="quick-action-btn reopen"
+                        onclick={(e) => handleQuickReopenPR(pr, e)}
+                        aria-label="Reopen PR"
+                        title="Reopen PR"
+                      >
+                        <svg viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Z"/>
+                        </svg>
+                      </button>
+                    {/if}
+                    <button
+                      class="quick-action-btn"
+                      onclick={(e) => handleCopyUrl(pr.html_url, e)}
+                      aria-label="Copy URL"
+                      title="Copy URL"
+                    >
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>
+                      </svg>
+                    </button>
+                    <button
+                      class="quick-action-btn"
+                      onclick={(e) => handleOpenInBrowser(pr.html_url, e)}
+                      aria-label="Open in browser"
+                      title="Open in browser"
+                    >
+                      <svg viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/>
+                      </svg>
+                    </button>
+                  {/if}
+                </div>
+              {/if}
+            </div>
           {/each}
         </div>
       {/if}
@@ -963,6 +1251,14 @@
     gap: 2px;
   }
 
+  .item-wrapper {
+    position: relative;
+  }
+
+  .item-wrapper:hover .item {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
   .item {
     display: flex;
     align-items: flex-start;
@@ -1083,6 +1379,92 @@
   .comment-count svg {
     width: 12px;
     height: 12px;
+  }
+
+  /* Quick actions on hover */
+  .quick-actions {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg-primary);
+    padding: 4px;
+    border-radius: 8px;
+  }
+
+  .quick-action-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    border-radius: 6px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .quick-action-btn:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--text-primary);
+  }
+
+  .quick-action-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .quick-action-btn.close:hover {
+    background: rgba(248, 81, 73, 0.2);
+    color: var(--status-error);
+  }
+
+  .quick-action-btn.reopen:hover {
+    background: rgba(46, 160, 67, 0.2);
+    color: var(--status-success);
+  }
+
+  .quick-action-btn.approve:hover {
+    background: rgba(46, 160, 67, 0.2);
+    color: var(--status-success);
+  }
+
+  /* Quick action error banner */
+  .quick-action-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    margin: 0 12px 8px;
+    background: rgba(248, 81, 73, 0.15);
+    border: 1px solid rgba(248, 81, 73, 0.3);
+    border-radius: 6px;
+    color: var(--status-error);
+    font-size: 12px;
+  }
+
+  .dismiss-error {
+    background: none;
+    border: none;
+    color: var(--status-error);
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    padding: 2px 6px;
+    border-radius: 4px;
+    opacity: 0.7;
+  }
+
+  .dismiss-error:hover {
+    opacity: 1;
+    background: rgba(248, 81, 73, 0.2);
   }
 
   .draft-badge {
