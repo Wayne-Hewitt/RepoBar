@@ -1,6 +1,6 @@
 [package]
 name = "repobar"
-version = "1.15.0"
+version = "1.16.0"
 description = "GitHub repository manager for Windows system tray"
 authors = ["RepoBar"]
 edition = "2021"
@@ -25,3 +25,6 @@ tokio = { version = "1", features = ["process", "time"] }
 thiserror = "1"
 open = "5"
 url = "2"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"

@@ -216,3 +216,21 @@ export async function openInExplorer(path: string): Promise<void> {
 export async function openInTerminal(path: string): Promise<void> {
   return invoke<void>('open_in_terminal', { path });
 }
+
+// ============================================================================
+// Launch at Login API
+// ============================================================================
+
+/**
+ * Check if launch at login is enabled
+ */
+export async function getLaunchAtLogin(): Promise<boolean> {
+  return invoke<boolean>('get_launch_at_login');
+}
+
+/**
+ * Enable or disable launch at login
+ */
+export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
+  return invoke<void>('set_launch_at_login', { enabled });
+}

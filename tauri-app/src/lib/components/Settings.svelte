@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { repoStore } from '$lib/stores/repos';
   import { settingsStore } from '$lib/stores/settings.svelte';
-  import { logout } from '$lib/api';
+  import { logout, getLaunchAtLogin, setLaunchAtLogin } from '$lib/api';
   import { open } from '@tauri-apps/plugin-dialog';
 
   interface Props {
@@ -12,6 +13,19 @@
 
   let isLoggingOut = $state(false);
   let isAddingDirectory = $state(false);
+  let launchAtLoginEnabled = $state(false);
+  let isUpdatingStartup = $state(false);
+
+  // Load launch at login state on mount
+  onMount(async () => {
+    try {
+      launchAtLoginEnabled = await getLaunchAtLogin();
+      // Sync with settings store
+      settingsStore.updateSetting('startWithWindows', launchAtLoginEnabled);
+    } catch (err) {
+      console.error('Failed to get launch at login state:', err);
+    }
+  });
 
   // Get settings from store
   let settings = $derived(settingsStore.settings);
@@ -47,10 +61,23 @@
     repoStore.refresh();
   }
 
-  function handleStartupChange(event: Event) {
+  async function handleStartupChange(event: Event) {
     const target = event.target as HTMLInputElement;
-    settingsStore.updateSetting('startWithWindows', target.checked);
-    // Note: Windows startup registration would require additional Rust command
+    const enabled = target.checked;
+
+    isUpdatingStartup = true;
+    try {
+      await setLaunchAtLogin(enabled);
+      launchAtLoginEnabled = enabled;
+      settingsStore.updateSetting('startWithWindows', enabled);
+    } catch (err) {
+      console.error('Failed to set launch at login:', err);
+      // Revert both the checkbox and state if failed
+      target.checked = !enabled;
+      launchAtLoginEnabled = !enabled;
+    } finally {
+      isUpdatingStartup = false;
+    }
   }
 
   function handlePrivateReposChange(event: Event) {
@@ -299,10 +326,14 @@
               <input
                 type="checkbox"
                 id="start-with-windows"
-                checked={settings.startWithWindows}
+                checked={launchAtLoginEnabled}
                 onchange={handleStartupChange}
+                disabled={isUpdatingStartup}
               />
               Start RepoBar with Windows
+              {#if isUpdatingStartup}
+                <span class="spinner small"></span>
+              {/if}
             </label>
           </div>
         </div>

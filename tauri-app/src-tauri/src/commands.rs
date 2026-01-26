@@ -1235,3 +1235,75 @@ pub async fn get_discussions(_app: AppHandle, owner: String, repo: String, limit
     #[cfg(not(target_os = "windows"))]
     Ok(vec![])
 }
+
+// ============================================================================
+// Launch at Login Commands
+// ============================================================================
+
+/// Check if launch at login is enabled
+#[tauri::command]
+pub fn get_launch_at_login() -> Result<bool, RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use winreg::enums::*;
+        use winreg::RegKey;
+
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let run_key = hkcu.open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+
+        match run_key {
+            Ok(key) => {
+                let value: Result<String, _> = key.get_value("RepoBar");
+                Ok(value.is_ok())
+            }
+            Err(_) => Ok(false),
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(false)
+}
+
+/// Enable or disable launch at login
+#[tauri::command]
+pub fn set_launch_at_login(enabled: bool) -> Result<(), RepoBarError> {
+    #[cfg(target_os = "windows")]
+    {
+        use winreg::enums::*;
+        use winreg::RegKey;
+
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let (run_key, _) = hkcu
+            .create_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to open registry: {}", e),
+            })?;
+
+        if enabled {
+            // Get the current executable path
+            let exe_path = std::env::current_exe().map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to get executable path: {}", e),
+            })?;
+
+            // Quote the path to handle spaces (e.g., "C:\Program Files\RepoBar\RepoBar.exe")
+            let exe_path_quoted = format!("\"{}\"", exe_path.to_string_lossy());
+
+            run_key
+                .set_value("RepoBar", &exe_path_quoted)
+                .map_err(|e| RepoBarError::SystemError {
+                    message: format!("Failed to set registry value: {}", e),
+                })?;
+        } else {
+            // Remove the registry value (ignore error if it doesn't exist)
+            let _ = run_key.delete_value("RepoBar");
+        }
+
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = enabled;
+        Ok(())
+    }
+}
