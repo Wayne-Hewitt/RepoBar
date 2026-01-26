@@ -1,5 +1,28 @@
 import { getVersion } from '@tauri-apps/api/app';
 
+// Section types for repo detail menu
+export type SectionId = 'issues' | 'prs' | 'releases' | 'ci-runs' | 'tags' | 'branches' | 'contributors' | 'discussions' | 'commits';
+
+// Section configuration
+export interface SectionConfig {
+  id: SectionId;
+  label: string;
+  visible: boolean;
+}
+
+// Default section order and visibility
+// Note: Commits is rendered separately at the bottom, not in the main menu
+export const DEFAULT_SECTIONS: SectionConfig[] = [
+  { id: 'issues', label: 'Issues', visible: true },
+  { id: 'prs', label: 'Pull Requests', visible: true },
+  { id: 'releases', label: 'Releases', visible: true },
+  { id: 'ci-runs', label: 'CI Runs', visible: true },
+  { id: 'tags', label: 'Tags', visible: true },
+  { id: 'branches', label: 'Branches', visible: true },
+  { id: 'contributors', label: 'Contributors', visible: true },
+  { id: 'discussions', label: 'Discussions', visible: true },
+];
+
 // Settings types
 export interface AppSettings {
   repoLimit: number;
@@ -14,6 +37,8 @@ export interface AppSettings {
   pinnedRepos: string[];  // Array of repo full_names (e.g., "owner/repo")
   hiddenRepos: string[];  // Array of repo full_names
   showHiddenRepos: boolean;  // Toggle to show/hide hidden repos in list
+  // Menu customization (Phase 14)
+  sectionOrder: SectionConfig[];
 }
 
 // Default settings
@@ -30,6 +55,8 @@ const defaultSettings: AppSettings = {
   pinnedRepos: [],
   hiddenRepos: [],
   showHiddenRepos: false,
+  // Menu customization (Phase 14)
+  sectionOrder: [...DEFAULT_SECTIONS],
 };
 
 // Storage key
@@ -42,7 +69,19 @@ function createSettingsStore() {
     try {
       const stored = localStorage.getItem(SETTINGS_KEY);
       if (stored) {
-        return { ...defaultSettings, ...JSON.parse(stored) };
+        const parsed = JSON.parse(stored) as Partial<AppSettings>;
+        const merged = { ...defaultSettings, ...parsed };
+
+        // Ensure sectionOrder includes all sections (in case new ones were added)
+        if (parsed.sectionOrder) {
+          const existingIds = parsed.sectionOrder.map(s => s.id);
+          const missingSections = DEFAULT_SECTIONS.filter(s => !existingIds.includes(s.id));
+          if (missingSections.length > 0) {
+            merged.sectionOrder = [...parsed.sectionOrder, ...missingSections];
+          }
+        }
+
+        return merged;
       }
     } catch (err) {
       console.error('Failed to load settings:', err);
@@ -117,6 +156,43 @@ function createSettingsStore() {
 
     isHidden(fullName: string): boolean {
       return settings.hiddenRepos.includes(fullName);
+    },
+
+    // Section management (Phase 14)
+    getSections(): SectionConfig[] {
+      // Ensure we have all sections (in case new ones were added)
+      const existingIds = settings.sectionOrder.map(s => s.id);
+      const missingSections = DEFAULT_SECTIONS.filter(s => !existingIds.includes(s.id));
+      if (missingSections.length > 0) {
+        return [...settings.sectionOrder, ...missingSections];
+      }
+      return settings.sectionOrder;
+    },
+
+    getVisibleSections(): SectionConfig[] {
+      return this.getSections().filter(s => s.visible);
+    },
+
+    setSectionVisibility(sectionId: SectionId, visible: boolean) {
+      const sections = this.getSections();
+      const updated = sections.map(s =>
+        s.id === sectionId ? { ...s, visible } : s
+      );
+      settings = { ...settings, sectionOrder: updated };
+      saveSettings(settings);
+    },
+
+    reorderSections(fromIndex: number, toIndex: number) {
+      const sections = [...this.getSections()];
+      const [moved] = sections.splice(fromIndex, 1);
+      sections.splice(toIndex, 0, moved);
+      settings = { ...settings, sectionOrder: sections };
+      saveSettings(settings);
+    },
+
+    resetSectionOrder() {
+      settings = { ...settings, sectionOrder: [...DEFAULT_SECTIONS] };
+      saveSettings(settings);
     },
   };
 }

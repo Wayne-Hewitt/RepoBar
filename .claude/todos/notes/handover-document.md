@@ -149,6 +149,12 @@ tauri-app/
 - [x] Auth method indicator in Settings (PAT/gh_cli/none badge)
 - [x] Direct HTTP requests via reqwest when using PAT (faster than gh CLI)
 
+### Menu Customization (Phase 14 - NEW)
+- [x] Drag-and-drop reordering of repo detail sections
+- [x] Toggle visibility of individual sections (Issues, PRs, Releases, etc.)
+- [x] Section order and visibility persisted in localStorage
+- [x] Reset to default order button
+
 ### Repository Management
 - [x] Pin repos to top
 - [x] Hide repos from list

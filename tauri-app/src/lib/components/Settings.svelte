@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { repoStore } from '$lib/stores/repos';
-  import { settingsStore } from '$lib/stores/settings.svelte';
+  import { settingsStore, type SectionConfig, type SectionId } from '$lib/stores/settings.svelte';
   import { logout, getLaunchAtLogin, setLaunchAtLogin, getAuthInfo, setPatToken, clearPatToken, setGitHubHost, clearGitHubHost, validatePat } from '$lib/api';
   import { open } from '@tauri-apps/plugin-dialog';
   import type { AuthInfo } from '$lib/types';
@@ -248,6 +248,46 @@
     } catch (err) {
       hostError = err instanceof Error ? err.message : 'Failed to reset host';
     }
+  }
+
+  // Section customization (Phase 14)
+  // Access settings directly for proper Svelte 5 reactivity
+  let sections = $derived(settingsStore.settings.sectionOrder);
+  let draggedIndex = $state<number | null>(null);
+
+  function handleSectionDragStart(e: DragEvent, index: number) {
+    draggedIndex = index;
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', index.toString());
+    }
+  }
+
+  function handleSectionDragOver(e: DragEvent) {
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+  }
+
+  function handleSectionDrop(e: DragEvent, toIndex: number) {
+    e.preventDefault();
+    if (draggedIndex !== null && draggedIndex !== toIndex) {
+      settingsStore.reorderSections(draggedIndex, toIndex);
+    }
+    draggedIndex = null;
+  }
+
+  function handleSectionDragEnd() {
+    draggedIndex = null;
+  }
+
+  function handleSectionVisibilityChange(sectionId: SectionId, visible: boolean) {
+    settingsStore.setSectionVisibility(sectionId, visible);
+  }
+
+  function handleResetSectionOrder() {
+    settingsStore.resetSectionOrder();
   }
 </script>
 
@@ -554,6 +594,46 @@
               {/if}
             </div>
           {/if}
+        </div>
+      </section>
+
+      <!-- Menu Customization Section (Phase 14) -->
+      <section class="settings-section">
+        <h3 class="section-title">Menu Sections</h3>
+        <div class="section-content">
+          <p class="section-description">
+            Drag to reorder sections. Toggle visibility with checkboxes.
+          </p>
+          <ul class="section-list">
+            {#each sections as section, index (section.id)}
+              <li
+                class="section-item"
+                class:dragging={draggedIndex === index}
+                draggable="true"
+                ondragstart={(e) => handleSectionDragStart(e, index)}
+                ondragover={handleSectionDragOver}
+                ondrop={(e) => handleSectionDrop(e, index)}
+                ondragend={handleSectionDragEnd}
+              >
+                <span class="drag-handle">
+                  <svg viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M10 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm-4 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm4 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/>
+                  </svg>
+                </span>
+                <label class="section-toggle">
+                  <input
+                    type="checkbox"
+                    checked={section.visible}
+                    onchange={(e) => handleSectionVisibilityChange(section.id, (e.target as HTMLInputElement).checked)}
+                  />
+                  <span class="section-label">{section.label}</span>
+                </label>
+              </li>
+            {/each}
+          </ul>
+          <button class="reset-order-btn" onclick={handleResetSectionOrder}>
+            Reset to Default Order
+          </button>
         </div>
       </section>
 
@@ -1205,5 +1285,96 @@
     font-size: 11px;
     color: var(--text-secondary);
     margin: var(--space-xs) 0 0 0;
+  }
+
+  /* Menu Customization Section (Phase 14) */
+  .section-description {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0 0 var(--space-md) 0;
+  }
+
+  .section-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .section-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    background-color: var(--bg-primary);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-xs);
+    cursor: grab;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+  }
+
+  .section-item:active {
+    cursor: grabbing;
+  }
+
+  .section-item.dragging {
+    opacity: 0.5;
+    background-color: var(--bg-hover);
+  }
+
+  .section-item:hover {
+    background-color: var(--bg-hover);
+  }
+
+  .drag-handle {
+    display: flex;
+    align-items: center;
+    color: var(--text-secondary);
+    cursor: grab;
+  }
+
+  .drag-handle:active {
+    cursor: grabbing;
+  }
+
+  .drag-handle svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .section-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex: 1;
+    cursor: pointer;
+  }
+
+  .section-toggle input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+    accent-color: var(--accent);
+  }
+
+  .section-label {
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+
+  .reset-order-btn {
+    display: block;
+    width: 100%;
+    margin-top: var(--space-md);
+    padding: 6px 12px;
+    font-size: 11px;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+    border-radius: var(--radius-sm);
+    text-align: center;
+  }
+
+  .reset-order-btn:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: var(--text-primary);
   }
 </style>
