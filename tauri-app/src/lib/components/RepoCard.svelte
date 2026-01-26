@@ -2,8 +2,10 @@
   import type { Repository, CIStatusType } from '$lib/types';
   import { repoStore } from '$lib/stores/repos';
   import { navigationStore } from '$lib/stores/navigation';
+  import { settingsStore } from '$lib/stores/settings.svelte';
   import { openUrl } from '$lib/api';
   import LocalRepoStatus from './LocalRepoStatus.svelte';
+  import RepoContextMenu from './RepoContextMenu.svelte';
 
   interface Props {
     repo: Repository;
@@ -21,6 +23,14 @@
 
   // Get local repo status from store (reactive, keyed by full_name)
   let localStatus = $derived($repoStore.localRepoStatuses[repo.full_name]);
+
+  // Check if this repo is pinned
+  let isPinned = $derived(settingsStore.isPinned(repo.full_name));
+
+  // Context menu state
+  let showContextMenu = $state(false);
+  let contextMenuX = $state(0);
+  let contextMenuY = $state(0);
 
   // Format relative time
   function formatRelativeTime(dateString: string | undefined): string {
@@ -76,20 +86,42 @@
   function handleLocalRefresh() {
     repoStore.refresh();
   }
+
+  // Context menu handler
+  function handleContextMenu(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    contextMenuX = event.clientX;
+    contextMenuY = event.clientY;
+    showContextMenu = true;
+  }
+
+  function closeContextMenu() {
+    showContextMenu = false;
+  }
 </script>
 
 <div
   class="repo-card"
   class:selected={isSelected}
+  class:pinned={isPinned}
   data-repo-index={dataIndex}
   role="button"
   tabindex="0"
   onclick={handleClick}
   onkeydown={(e) => e.key === 'Enter' && handleClick()}
+  oncontextmenu={handleContextMenu}
 >
-  <!-- Header row: CI dot + repo name + time + chevron -->
+  <!-- Header row: CI dot + pin icon + repo name + time + chevron -->
   <div class="card-header">
     <span class="ci-dot {getCIStatusDotClass(ciStatus)}"></span>
+    {#if isPinned}
+      <span class="pin-wrapper" title="Pinned">
+        <svg class="pin-icon" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M4.456.734a1.75 1.75 0 0 1 2.826.504l.613 1.327a3.08 3.08 0 0 0 2.084 1.707l2.454.584c1.332.317 1.8 1.972.832 2.94L11.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06L10 11.06l-2.204 2.205c-.968.968-2.623.5-2.94-.832l-.584-2.454a3.08 3.08 0 0 0-1.707-2.084l-1.327-.613a1.75 1.75 0 0 1-.504-2.826Z"/>
+        </svg>
+      </span>
+    {/if}
     <span class="repo-name">
       <span class="owner">{ownerName}/</span>{repoName}
     </span>
@@ -150,6 +182,15 @@
     <span class="activity-time">{formatRelativeTime(repo.pushed_at)}</span>
   </div>
 </div>
+
+{#if showContextMenu}
+  <RepoContextMenu
+    repo={repo}
+    x={contextMenuX}
+    y={contextMenuY}
+    onClose={closeContextMenu}
+  />
+{/if}
 
 <style>
   .repo-card {
@@ -219,6 +260,22 @@
   .ci-dot.dot-error { background: var(--status-error); }
   .ci-dot.dot-warning { background: var(--status-warning); }
   .ci-dot.dot-neutral { background: var(--text-secondary); opacity: 0.5; }
+
+  .pin-wrapper {
+    display: flex;
+    align-items: center;
+  }
+
+  .pin-icon {
+    width: 12px;
+    height: 12px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .repo-card.pinned {
+    border-color: rgba(88, 166, 255, 0.25);
+  }
 
   .repo-name {
     font-weight: 600;

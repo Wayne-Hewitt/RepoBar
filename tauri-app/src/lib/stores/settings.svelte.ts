@@ -10,6 +10,10 @@ export interface AppSettings {
   // Local repo settings
   enableLocalRepoScanning: boolean;
   localProjectDirs: string[];
+  // Repo management settings
+  pinnedRepos: string[];  // Array of repo full_names (e.g., "owner/repo")
+  hiddenRepos: string[];  // Array of repo full_names
+  showHiddenRepos: boolean;  // Toggle to show/hide hidden repos in list
 }
 
 // Default settings
@@ -22,6 +26,10 @@ const defaultSettings: AppSettings = {
   // Local repo settings
   enableLocalRepoScanning: true,
   localProjectDirs: [],
+  // Repo management settings
+  pinnedRepos: [],
+  hiddenRepos: [],
+  showHiddenRepos: false,
 };
 
 // Storage key
@@ -53,14 +61,14 @@ function createSettingsStore() {
 
   // Svelte 5 runes compatible store
   let settings = $state<AppSettings>(loadSettings());
-  let appVersion = $state<string>('1.9.0');
+  let appVersion = $state<string>('1.10.0');
 
   // Load app version from Tauri
   getVersion().then(v => {
     appVersion = v;
   }).catch(() => {
     // Fallback to hardcoded version
-    appVersion = '1.9.0';
+    appVersion = '1.10.0';
   });
 
   return {
@@ -75,6 +83,40 @@ function createSettingsStore() {
     resetToDefaults() {
       settings = { ...defaultSettings };
       saveSettings(settings);
+    },
+
+    // Pin/Unpin repos
+    pinRepo(fullName: string) {
+      if (!settings.pinnedRepos.includes(fullName)) {
+        settings = { ...settings, pinnedRepos: [...settings.pinnedRepos, fullName] };
+        saveSettings(settings);
+      }
+    },
+
+    unpinRepo(fullName: string) {
+      settings = { ...settings, pinnedRepos: settings.pinnedRepos.filter(r => r !== fullName) };
+      saveSettings(settings);
+    },
+
+    isPinned(fullName: string): boolean {
+      return settings.pinnedRepos.includes(fullName);
+    },
+
+    // Hide/Unhide repos
+    hideRepo(fullName: string) {
+      if (!settings.hiddenRepos.includes(fullName)) {
+        settings = { ...settings, hiddenRepos: [...settings.hiddenRepos, fullName] };
+        saveSettings(settings);
+      }
+    },
+
+    unhideRepo(fullName: string) {
+      settings = { ...settings, hiddenRepos: settings.hiddenRepos.filter(r => r !== fullName) };
+      saveSettings(settings);
+    },
+
+    isHidden(fullName: string): boolean {
+      return settings.hiddenRepos.includes(fullName);
     },
   };
 }

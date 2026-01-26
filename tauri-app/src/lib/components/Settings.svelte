@@ -65,6 +65,11 @@
     repoStore.refresh();
   }
 
+  function handleShowHiddenChange(event: Event) {
+    const target = event.target as HTMLInputElement;
+    settingsStore.updateSetting('showHiddenRepos', target.checked);
+  }
+
   function handleLocalScanningChange(event: Event) {
     const target = event.target as HTMLInputElement;
     settingsStore.updateSetting('enableLocalRepoScanning', target.checked);
@@ -203,6 +208,20 @@
                 onchange={handleForkedReposChange}
               />
               Show forked repositories
+            </label>
+          </div>
+          <div class="setting-row checkbox-row">
+            <label for="show-hidden">
+              <input
+                type="checkbox"
+                id="show-hidden"
+                checked={settings.showHiddenRepos}
+                onchange={handleShowHiddenChange}
+              />
+              Show hidden repositories
+              {#if settings.hiddenRepos.length > 0}
+                <span class="hidden-count">({settings.hiddenRepos.length} hidden)</span>
+              {/if}
             </label>
           </div>
         </div>
@@ -488,6 +507,12 @@
     height: 16px;
     cursor: pointer;
     accent-color: var(--accent);
+  }
+
+  .hidden-count {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-left: 4px;
   }
 
   /* About Section */

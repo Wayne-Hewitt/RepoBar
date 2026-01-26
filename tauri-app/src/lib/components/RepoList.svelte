@@ -1,5 +1,6 @@
 <script lang="ts">
   import { repoStore } from '$lib/stores/repos';
+  import { settingsStore } from '$lib/stores/settings.svelte';
   import RepoCard from './RepoCard.svelte';
 
   interface Props {
@@ -7,6 +8,23 @@
   }
 
   let { selectedIndex = -1 }: Props = $props();
+
+  // Get filtered and sorted repos: pinned repos at top, hidden repos filtered out
+  let displayedRepos = $derived.by(() => {
+    const settings = settingsStore.settings;
+    let repos = $repoStore.repos;
+
+    // Filter out hidden repos unless showHiddenRepos is enabled
+    if (!settings.showHiddenRepos) {
+      repos = repos.filter(r => !settings.hiddenRepos.includes(r.full_name));
+    }
+
+    // Sort pinned repos to the top while preserving relative order
+    const pinned = repos.filter(r => settings.pinnedRepos.includes(r.full_name));
+    const unpinned = repos.filter(r => !settings.pinnedRepos.includes(r.full_name));
+
+    return [...pinned, ...unpinned];
+  });
 
   async function handleRetry() {
     await repoStore.refresh();
@@ -59,7 +77,7 @@
         Retry
       </button>
     </div>
-  {:else if $repoStore.repos.length === 0}
+  {:else if displayedRepos.length === 0}
     <!-- Empty state -->
     <div class="empty-state">
       <svg class="empty-icon" viewBox="0 0 16 16" fill="currentColor">
@@ -78,7 +96,7 @@
         </div>
       {/if}
       <div class="repos" class:dimmed={$repoStore.isLoading}>
-        {#each $repoStore.repos as repo, index (repo.id)}
+        {#each displayedRepos as repo, index (repo.id)}
           <RepoCard
             {repo}
             isSelected={index === selectedIndex}
