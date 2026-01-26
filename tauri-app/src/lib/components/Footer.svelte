@@ -4,9 +4,10 @@
 
   interface Props {
     onSettingsClick?: () => void;
+    onHelpClick?: () => void;
   }
 
-  let { onSettingsClick }: Props = $props();
+  let { onSettingsClick, onHelpClick }: Props = $props();
 
   let showAbout = $state(false);
 
@@ -44,13 +45,18 @@
   {/if}
 
   <div class="menu-items">
-    <button class="menu-item" onclick={handlePreferences}>
+    <button class="menu-item" onclick={handlePreferences} aria-label="Open preferences">
       <span>Preferences...</span>
+      <kbd class="shortcut-hint">S</kbd>
     </button>
-    <button class="menu-item" onclick={handleAbout}>
+    <button class="menu-item" onclick={handleAbout} aria-label="About RepoBar">
       <span>About RepoBar</span>
     </button>
-    <button class="menu-item" onclick={handleQuit}>
+    <button class="menu-item hint-row" onclick={() => onHelpClick?.()} aria-label="Show keyboard shortcuts">
+      <span>Keyboard Shortcuts</span>
+      <kbd class="shortcut-hint">?</kbd>
+    </button>
+    <button class="menu-item" onclick={handleQuit} aria-label="Quit RepoBar">
       <span>Quit RepoBar</span>
     </button>
   </div>
@@ -66,7 +72,7 @@
         </svg>
       </div>
       <h2 class="about-title">RepoBar</h2>
-      <p class="about-version">Version 1.7.0</p>
+      <p class="about-version">Version 1.15.0</p>
       <p class="about-desc">GitHub repository manager for your system tray</p>
       <p class="about-credit">Windows port of RepoBar by steipete</p>
       <button class="about-close" onclick={closeAbout}>Close</button>
@@ -128,6 +134,22 @@
 
   .menu-item:hover {
     background: rgba(255, 255, 255, 0.08);
+  }
+
+  .shortcut-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-secondary);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-secondary);
   }
 
   /* About Modal */

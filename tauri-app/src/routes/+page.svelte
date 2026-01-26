@@ -13,9 +13,11 @@
   import RepoDetailPanel from '$lib/components/RepoDetailPanel.svelte';
   import SectionPanel from '$lib/components/SectionPanel.svelte';
   import ActivityFeed from '$lib/components/ActivityFeed.svelte';
+  import KeyboardHelp from '$lib/components/KeyboardHelp.svelte';
   import type { WeeklyCommitActivity } from '$lib/types';
 
   let showSettings = $state(false);
+  let showHelp = $state(false);
   let isInitializing = $state(true);
   let selectedIndex = $state(-1);
 
@@ -94,14 +96,30 @@
     showSettings = false;
   }
 
+  function handleHelpClose() {
+    showHelp = false;
+  }
+
   // Keyboard navigation
   function handleKeyDown(event: KeyboardEvent) {
+    // Don't handle keys when Help overlay is open (it has its own handler)
+    if (showHelp) {
+      return;
+    }
+
     // Don't handle keys when Settings is open
     if (showSettings) {
       if (event.key === 'Escape') {
         showSettings = false;
         event.preventDefault();
       }
+      return;
+    }
+
+    // Global shortcuts that work from any view
+    if (event.key === '?') {
+      event.preventDefault();
+      showHelp = true;
       return;
     }
 
@@ -116,6 +134,39 @@
 
     // Don't handle if not authenticated
     if (!$repoStore.authenticated) return;
+
+    // Global shortcuts that work when authenticated
+    if (event.key === 'r' || event.key === 'R') {
+      // Don't trigger if typing in an input
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      event.preventDefault();
+      repoStore.refresh();
+      return;
+    }
+
+    if (event.key === 's' || event.key === 'S') {
+      // Don't trigger if typing in an input
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      event.preventDefault();
+      showSettings = true;
+      return;
+    }
+
+    if (event.key === '/') {
+      // Don't trigger if already typing in an input
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      event.preventDefault();
+      // Focus the search input
+      const searchInput = document.querySelector('input[type="search"], input[placeholder*="Search"]') as HTMLInputElement;
+      searchInput?.focus();
+      return;
+    }
 
     // Only handle list navigation when on the list view
     if (currentView !== 'list') return;
@@ -212,7 +263,7 @@
           </div>
         {/if}
         <RepoList {selectedIndex} />
-        <Footer onSettingsClick={handleSettingsClick} />
+        <Footer onSettingsClick={handleSettingsClick} onHelpClick={() => showHelp = true} />
       </div>
 
       <!-- Repo Detail View -->
@@ -222,8 +273,8 @@
         </div>
       {/if}
 
-      <!-- Section Views (Issues, PRs, Commits, CI Runs, Releases, Tags, Branches, Contributors) -->
-      {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits' || currentView === 'ci-runs' || currentView === 'releases' || currentView === 'tags' || currentView === 'branches' || currentView === 'contributors') && selectedRepo}
+      <!-- Section Views (Issues, PRs, Commits, CI Runs, Releases, Tags, Branches, Contributors, Discussions) -->
+      {#if (currentView === 'issues' || currentView === 'prs' || currentView === 'commits' || currentView === 'ci-runs' || currentView === 'releases' || currentView === 'tags' || currentView === 'branches' || currentView === 'contributors' || currentView === 'discussions') && selectedRepo}
         <div class="view-panel slide-in">
           <SectionPanel repo={selectedRepo} section={currentView} />
         </div>
@@ -234,6 +285,10 @@
       <div class="overlay slide-in">
         <Settings onClose={handleSettingsClose} />
       </div>
+    {/if}
+
+    {#if showHelp}
+      <KeyboardHelp onClose={handleHelpClose} />
     {/if}
   {/if}
 </div>

@@ -28,7 +28,8 @@
       class="refresh-btn"
       onclick={handleRefresh}
       disabled={$repoStore.isLoading}
-      title="Refresh repositories"
+      title="Refresh repositories (R)"
+      aria-label="Refresh repositories"
     >
       {#if $repoStore.isLoading}
         <span class="spinner small"></span>

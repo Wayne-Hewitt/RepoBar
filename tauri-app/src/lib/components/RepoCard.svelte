@@ -111,6 +111,7 @@
   data-repo-index={dataIndex}
   role="button"
   tabindex="0"
+  aria-label="{repo.full_name}, {repo.open_issues_count || 0} issues, {openPRs} pull requests, {repo.stargazers_count || 0} stars"
   onclick={handleClick}
   onkeydown={(e) => e.key === 'Enter' && handleClick()}
   oncontextmenu={handleContextMenu}
