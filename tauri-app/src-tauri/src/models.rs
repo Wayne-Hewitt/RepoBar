@@ -440,3 +440,30 @@ pub struct GitHubContentsResponse {
     pub content: Option<String>,
     pub encoding: Option<String>,
 }
+
+// ============================================================================
+// Update Check Types (Phase 18)
+// ============================================================================
+
+/// Update check result
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateInfo {
+    pub update_available: bool,
+    pub current_version: String,
+    pub latest_version: Option<String>,
+    pub release_url: Option<String>,
+    pub release_notes: Option<String>,
+    pub published_at: Option<String>,
+}
+
+/// GitHub release from API
+#[derive(Debug, Clone, Deserialize)]
+pub struct GitHubRelease {
+    pub tag_name: String,
+    pub name: Option<String>,
+    pub html_url: String,
+    pub body: Option<String>,
+    pub draft: bool,
+    pub prerelease: bool,
+    pub published_at: Option<String>,
+}

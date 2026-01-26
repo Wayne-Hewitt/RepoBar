@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import { repoStore } from '$lib/stores/repos';
   import { settingsStore, type SectionConfig, type SectionId } from '$lib/stores/settings.svelte';
-  import { logout, getLaunchAtLogin, setLaunchAtLogin, getAuthInfo, setPatToken, clearPatToken, setGitHubHost, clearGitHubHost, validatePat } from '$lib/api';
+  import { logout, getLaunchAtLogin, setLaunchAtLogin, getAuthInfo, setPatToken, clearPatToken, setGitHubHost, clearGitHubHost, validatePat, checkForUpdates } from '$lib/api';
   import { open } from '@tauri-apps/plugin-dialog';
-  import type { AuthInfo } from '$lib/types';
+  import type { AuthInfo, UpdateInfo } from '$lib/types';
 
   interface Props {
     onClose: () => void;
@@ -28,6 +28,11 @@
   let isSavingHost = $state(false);
   let hostError = $state('');
   let showPatInput = $state(false);
+
+  // Update check state (Phase 18)
+  let isCheckingForUpdates = $state(false);
+  let updateInfo = $state<UpdateInfo | null>(null);
+  let updateError = $state('');
 
   // Load launch at login state and auth info on mount
   onMount(async () => {
@@ -248,6 +253,25 @@
     } catch (err) {
       hostError = err instanceof Error ? err.message : 'Failed to reset host';
     }
+  }
+
+  // Update check handlers (Phase 18)
+  async function handleCheckForUpdates() {
+    isCheckingForUpdates = true;
+    updateError = '';
+    updateInfo = null;
+
+    try {
+      updateInfo = await checkForUpdates();
+    } catch (err) {
+      updateError = err instanceof Error ? err.message : 'Failed to check for updates';
+    } finally {
+      isCheckingForUpdates = false;
+    }
+  }
+
+  function handleUpdateToggle() {
+    settingsStore.updateSetting('checkForUpdatesEnabled', !settings.checkForUpdatesEnabled);
   }
 
   // Section customization (Phase 14)
@@ -656,6 +680,70 @@
               {/if}
             </label>
           </div>
+        </div>
+      </section>
+
+      <!-- Updates Section (Phase 18) -->
+      <section class="settings-section">
+        <h3 class="section-title">Updates</h3>
+        <div class="section-content">
+          <div class="setting-row checkbox-row">
+            <label for="check-updates">
+              <input
+                type="checkbox"
+                id="check-updates"
+                checked={settings.checkForUpdatesEnabled}
+                onchange={handleUpdateToggle}
+              />
+              Check for updates automatically
+            </label>
+          </div>
+          <div class="setting-row">
+            <span class="setting-label-simple">Current version</span>
+            <span class="version-badge">v{appVersion}</span>
+          </div>
+          <div class="update-check-row">
+            <button
+              class="check-updates-btn"
+              onclick={handleCheckForUpdates}
+              disabled={isCheckingForUpdates}
+            >
+              {#if isCheckingForUpdates}
+                <span class="spinner small"></span>
+                Checking...
+              {:else}
+                Check for Updates
+              {/if}
+            </button>
+            {#if updateError}
+              <span class="update-error">{updateError}</span>
+            {/if}
+          </div>
+          {#if updateInfo}
+            {#if updateInfo.update_available}
+              <div class="update-available">
+                <div class="update-info">
+                  <span class="update-badge">Update Available</span>
+                  <span class="update-version">v{updateInfo.latest_version}</span>
+                </div>
+                {#if updateInfo.release_notes}
+                  <p class="release-notes">{updateInfo.release_notes.slice(0, 200)}{updateInfo.release_notes.length > 200 ? '...' : ''}</p>
+                {/if}
+                {#if updateInfo.release_url}
+                  <a href={updateInfo.release_url} target="_blank" rel="noopener" class="download-link">
+                    Download from GitHub
+                  </a>
+                {/if}
+              </div>
+            {:else}
+              <div class="update-current">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>
+                </svg>
+                <span>You're on the latest version</span>
+              </div>
+            {/if}
+          {/if}
         </div>
       </section>
 
@@ -1376,5 +1464,116 @@
   .reset-order-btn:hover {
     background-color: rgba(255, 255, 255, 0.15);
     color: var(--text-primary);
+  }
+
+  /* Updates Section (Phase 18) */
+  .setting-label-simple {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .version-badge {
+    font-size: 12px;
+    padding: 2px 8px;
+    background-color: var(--bg-hover);
+    border-radius: var(--radius-full);
+    color: var(--text-secondary);
+  }
+
+  .update-check-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    margin-top: var(--space-sm);
+  }
+
+  .check-updates-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: 6px 12px;
+    font-size: 12px;
+    background-color: var(--accent);
+    color: var(--bg-primary);
+    border-radius: var(--radius-sm);
+    min-width: 140px;
+    justify-content: center;
+  }
+
+  .check-updates-btn:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+
+  .check-updates-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .update-error {
+    font-size: 11px;
+    color: var(--status-error);
+  }
+
+  .update-available {
+    margin-top: var(--space-md);
+    padding: var(--space-md);
+    background-color: rgba(46, 160, 67, 0.1);
+    border: 1px solid rgba(46, 160, 67, 0.3);
+    border-radius: var(--radius-md);
+  }
+
+  .update-info {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+  }
+
+  .update-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    background-color: #2ea043;
+    color: white;
+    border-radius: var(--radius-full);
+  }
+
+  .update-version {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .release-notes {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: var(--space-sm) 0;
+    line-height: 1.4;
+  }
+
+  .download-link {
+    display: inline-block;
+    font-size: 12px;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .download-link:hover {
+    text-decoration: underline;
+  }
+
+  .update-current {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+    padding: var(--space-sm);
+    font-size: 12px;
+    color: #2ea043;
+  }
+
+  .check-icon {
+    width: 16px;
+    height: 16px;
   }
 </style>

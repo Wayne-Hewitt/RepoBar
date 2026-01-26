@@ -360,3 +360,13 @@ export interface ChangelogInfo {
   html_url?: string;
   entries: ChangelogEntry[];
 }
+
+// Update check types (Phase 18)
+export interface UpdateInfo {
+  update_available: boolean;
+  current_version: string;
+  latest_version?: string;
+  release_url?: string;
+  release_notes?: string;
+  published_at?: string;
+}

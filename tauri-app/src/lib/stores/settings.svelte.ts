@@ -48,6 +48,8 @@ export interface AppSettings {
   sectionOrder: SectionConfig[];
   // Filter settings (Phase 16)
   repoFilter: RepoFilter;
+  // Update settings (Phase 18)
+  checkForUpdatesEnabled: boolean;
 }
 
 // Default settings
@@ -68,6 +70,8 @@ const defaultSettings: AppSettings = {
   sectionOrder: [...DEFAULT_SECTIONS],
   // Filter settings (Phase 16)
   repoFilter: 'all',
+  // Update settings (Phase 18)
+  checkForUpdatesEnabled: true,
 };
 
 // Storage key

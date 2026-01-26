@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{ActivityEvent, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{ActivityEvent, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, GitHubRelease, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, UpdateInfo, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 // Windows: CREATE_NO_WINDOW flag to hide console windows
 #[cfg(windows)]
@@ -1798,4 +1798,118 @@ fn parse_version_header(line: &str) -> Option<(String, Option<String>)> {
     }
 
     version.map(|v| (v, date))
+}
+
+// ============================================================================
+// Update Check Commands (Phase 18)
+// ============================================================================
+
+/// The GitHub repository to check for updates
+const UPDATE_REPO_OWNER: &str = "Wayne-Hewitt";
+const UPDATE_REPO_NAME: &str = "RepoBar";
+
+/// Check for updates from GitHub releases
+#[tauri::command]
+pub async fn check_for_updates(app: AppHandle) -> Result<UpdateInfo, RepoBarError> {
+    // Get current app version
+    let current_version = app.package_info().version.to_string();
+
+    #[cfg(target_os = "windows")]
+    {
+        // Try to fetch latest release from GitHub
+        let url = format!(
+            "https://api.github.com/repos/{}/{}/releases/latest",
+            UPDATE_REPO_OWNER, UPDATE_REPO_NAME
+        );
+
+        let client = reqwest::Client::new();
+        let response = client
+            .get(&url)
+            .header("User-Agent", "RepoBar")
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await
+            .map_err(|e| RepoBarError::NetworkError { message: e.to_string() })?;
+
+        if !response.status().is_success() {
+            // No releases found or error - return no update available
+            return Ok(UpdateInfo {
+                update_available: false,
+                current_version,
+                latest_version: None,
+                release_url: None,
+                release_notes: None,
+                published_at: None,
+            });
+        }
+
+        let release: GitHubRelease = response
+            .json()
+            .await
+            .map_err(|e| RepoBarError::ParseError { message: e.to_string() })?;
+
+        // Skip drafts and prereleases
+        if release.draft || release.prerelease {
+            return Ok(UpdateInfo {
+                update_available: false,
+                current_version,
+                latest_version: None,
+                release_url: None,
+                release_notes: None,
+                published_at: None,
+            });
+        }
+
+        // Parse version from tag (remove 'v' prefix if present)
+        let latest_version = release.tag_name.trim_start_matches('v').to_string();
+
+        // Compare versions
+        let update_available = compare_versions(&current_version, &latest_version);
+
+        Ok(UpdateInfo {
+            update_available,
+            current_version,
+            latest_version: Some(latest_version),
+            release_url: Some(release.html_url),
+            release_notes: release.body,
+            published_at: release.published_at,
+        })
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(UpdateInfo {
+        update_available: false,
+        current_version,
+        latest_version: None,
+        release_url: None,
+        release_notes: None,
+        published_at: None,
+    })
+}
+
+/// Compare two semantic version strings
+/// Returns true if latest is newer than current
+fn compare_versions(current: &str, latest: &str) -> bool {
+    let parse_version = |s: &str| -> Vec<u32> {
+        s.split('.')
+            .filter_map(|part| part.parse::<u32>().ok())
+            .collect()
+    };
+
+    let current_parts = parse_version(current);
+    let latest_parts = parse_version(latest);
+
+    // Compare each part
+    for i in 0..std::cmp::max(current_parts.len(), latest_parts.len()) {
+        let curr = current_parts.get(i).copied().unwrap_or(0);
+        let lat = latest_parts.get(i).copied().unwrap_or(0);
+
+        if lat > curr {
+            return true;
+        } else if lat < curr {
+            return false;
+        }
+    }
+
+    false // Versions are equal
 }

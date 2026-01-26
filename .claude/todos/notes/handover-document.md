@@ -1,8 +1,8 @@
 # RepoBar Windows Port - Senior Developer Handover Document
 
 **Date:** 2026-01-26
-**Version:** 1.19.0
-**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-17)
+**Version:** 1.20.0
+**Status:** Feature Parity Complete (Phases 1-11) + Advanced Features (Phases 12-18)
 
 ---
 
@@ -168,6 +168,14 @@ tauri-app/
 - [x] Filter and sort settings persisted in localStorage
 - [x] Local filter disabled when no local repos detected
 - [x] Pinned repos stay at top when using "All" filter
+
+### Auto-Updates (Phase 18 - NEW)
+- [x] Check GitHub releases for new versions via API
+- [x] "Check for Updates" toggle (enabled by default)
+- [x] "Check Now" button in Settings with loading state
+- [x] Update available notification with version and release notes
+- [x] Download link to GitHub releases for manual install
+- [x] Semantic version comparison (major.minor.patch)
 
 ### Repository Management
 - [x] Pin repos to top

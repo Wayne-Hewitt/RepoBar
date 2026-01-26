@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion, ChangelogInfo } from './types';
+import type { Repository, User, AuthStatus, AuthInfo, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, LocalBranch, Worktree, TrafficStats, Discussion, ChangelogInfo, UpdateInfo } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -358,4 +358,16 @@ export async function clearGitHubHost(): Promise<void> {
  */
 export async function getChangelog(owner: string, repo: string): Promise<ChangelogInfo> {
   return invoke<ChangelogInfo>('get_changelog', { owner, repo });
+}
+
+// ============================================================================
+// Update Check API (Phase 18)
+// ============================================================================
+
+/**
+ * Check for updates from GitHub releases
+ * Compares current version against latest release
+ */
+export async function checkForUpdates(): Promise<UpdateInfo> {
+  return invoke<UpdateInfo>('check_for_updates');
 }
