@@ -144,8 +144,13 @@ jobs:
       working-directory: tauri-app
       run: npm install
 
+    - name: Rust cache
+      uses: swatinem/rust-cache@v2
+      with:
+        workspaces: './tauri-app/src-tauri -> target'
+
     - name: Build Tauri App
-      uses: tauri-apps/tauri-action@v0
+      uses: tauri-apps/tauri-action@v0.5
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
