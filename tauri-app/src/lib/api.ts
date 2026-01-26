@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult } from './types';
+import type { Repository, User, AuthStatus, HealthStatus, TrayState, CIStatus, ContributionData, PRCounts, Issue, PullRequest, Commit, WorkflowRun, Release, Tag, Branch, Contributor, ActivityEvent, LocalRepoStatus, LocalRepoScanResult, TrafficStats } from './types';
 
 /**
  * Fetch repositories from GitHub
@@ -146,6 +146,14 @@ export async function getContributors(owner: string, repo: string, limit: number
  */
 export async function getUserActivity(username: string, limit: number = 20): Promise<ActivityEvent[]> {
   return invoke<ActivityEvent[]>('get_user_activity', { username, limit });
+}
+
+/**
+ * Get traffic statistics for a repository (views and clones, last 14 days)
+ * Requires push access to the repository
+ */
+export async function getTrafficStats(owner: string, repo: string, repoId: number): Promise<TrafficStats> {
+  return invoke<TrafficStats>('get_traffic_stats', { owner, repo, repo_id: repoId });
 }
 
 // ============================================================================

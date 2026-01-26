@@ -281,3 +281,13 @@ export interface LocalRepoScanResult {
   scanned_dirs: string[];
   errors: string[];
 }
+
+// Traffic statistics (last 14 days)
+export interface TrafficStats {
+  repo_id: number;
+  views_count: number;
+  views_uniques: number;
+  clones_count: number;
+  clones_uniques: number;
+  has_access: boolean;  // false if user doesn't have push access
+}

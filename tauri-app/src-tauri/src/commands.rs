@@ -2,7 +2,7 @@ use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
 use crate::error::RepoBarError;
-use crate::models::{ActivityEvent, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, User, WeeklyCommitActivity, WorkflowRunsResponse};
+use crate::models::{ActivityEvent, AuthStatus, Branch, CIStatus, Commit, ContributionData, Contributor, HealthStatus, Issue, PRCounts, PullRequest, Release, Repository, Tag, TrafficClonesResponse, TrafficStats, TrafficViewsResponse, User, WeeklyCommitActivity, WorkflowRunsResponse};
 
 // Windows: CREATE_NO_WINDOW flag to hide console windows
 #[cfg(windows)]
@@ -1045,4 +1045,100 @@ pub async fn open_in_terminal(_app: AppHandle, path: String) -> Result<(), RepoB
     }
 
     Ok(())
+}
+
+// ============================================================================
+// Traffic Statistics Commands
+// ============================================================================
+
+/// Get traffic statistics (views and clones) for a repository
+/// Requires push access to the repository. Returns has_access=false if no access.
+#[tauri::command]
+pub async fn get_traffic_stats(_app: AppHandle, owner: String, repo: String, repo_id: i64) -> Result<TrafficStats, RepoBarError> {
+    // Validate inputs
+    validate_repo_identifier(&owner, "owner")?;
+    validate_repo_identifier(&repo, "repo")?;
+
+    #[cfg(target_os = "windows")]
+    {
+        // Fetch views
+        let views_output = gh_command()
+            .args([
+                "api",
+                &format!("repos/{}/{}/traffic/views", owner, repo),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI for views: {}", e),
+            })?;
+
+        // Check if we have access (403 means no push access)
+        if !views_output.status.success() {
+            return Ok(TrafficStats {
+                repo_id,
+                views_count: 0,
+                views_uniques: 0,
+                clones_count: 0,
+                clones_uniques: 0,
+                has_access: false,
+            });
+        }
+
+        // Fetch clones
+        let clones_output = gh_command()
+            .args([
+                "api",
+                &format!("repos/{}/{}/traffic/clones", owner, repo),
+            ])
+            .output()
+            .await
+            .map_err(|e| RepoBarError::SystemError {
+                message: format!("Failed to run gh CLI for clones: {}", e),
+            })?;
+
+        if !clones_output.status.success() {
+            return Ok(TrafficStats {
+                repo_id,
+                views_count: 0,
+                views_uniques: 0,
+                clones_count: 0,
+                clones_uniques: 0,
+                has_access: false,
+            });
+        }
+
+        // Parse views
+        let views_stdout = String::from_utf8_lossy(&views_output.stdout);
+        let views: TrafficViewsResponse = serde_json::from_str(&views_stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse traffic views: {}", e),
+            })?;
+
+        // Parse clones
+        let clones_stdout = String::from_utf8_lossy(&clones_output.stdout);
+        let clones: TrafficClonesResponse = serde_json::from_str(&clones_stdout)
+            .map_err(|e| RepoBarError::ParseError {
+                message: format!("Failed to parse traffic clones: {}", e),
+            })?;
+
+        return Ok(TrafficStats {
+            repo_id,
+            views_count: views.count,
+            views_uniques: views.uniques,
+            clones_count: clones.count,
+            clones_uniques: clones.uniques,
+            has_access: true,
+        });
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Ok(TrafficStats {
+        repo_id,
+        views_count: 0,
+        views_uniques: 0,
+        clones_count: 0,
+        clones_uniques: 0,
+        has_access: false,
+    })
 }

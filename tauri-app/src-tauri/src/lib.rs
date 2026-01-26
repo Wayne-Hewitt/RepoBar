@@ -14,8 +14,9 @@ use tauri::{
 use commands::{
     check_auth, get_branches, get_ci_status, get_commits, get_contributions, get_contributors,
     get_issues, get_local_repo_status, get_pr_counts, get_pull_requests, get_releases, get_repos,
-    get_tags, get_user, get_user_activity, get_workflow_runs, git_fetch, git_pull, git_sync,
-    health_check, logout, open_in_explorer, open_in_terminal, open_setup, open_url, scan_local_repos,
+    get_tags, get_traffic_stats, get_user, get_user_activity, get_workflow_runs, git_fetch, git_pull,
+    git_sync, health_check, logout, open_in_explorer, open_in_terminal, open_setup, open_url,
+    scan_local_repos,
 };
 use tray::{get_tray_state, set_tray_state, TrayManager};
 
@@ -208,6 +209,8 @@ pub fn run() {
             get_branches,
             get_contributors,
             get_user_activity,
+            // Traffic stats command
+            get_traffic_stats,
             // Local repo commands
             scan_local_repos,
             get_local_repo_status,

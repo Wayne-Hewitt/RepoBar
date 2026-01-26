@@ -1,6 +1,6 @@
 import { writable, derived } from 'svelte/store';
-import type { Repository, User, RepoBarError, CIStatus, ContributionData, PRCounts, LocalRepoStatus } from '../types';
-import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions, getPRCounts, scanLocalRepos } from '../api';
+import type { Repository, User, RepoBarError, CIStatus, ContributionData, PRCounts, LocalRepoStatus, TrafficStats } from '../types';
+import { getRepos, getUser, checkAuth, setTrayState, getCIStatus, getContributions, getPRCounts, scanLocalRepos, getTrafficStats } from '../api';
 
 // Settings storage key
 const SETTINGS_KEY = 'repobar_settings';
@@ -37,6 +37,7 @@ interface RepoStoreState {
   contributions: Record<number, ContributionData>;  // Map of repo_id -> contribution data
   prCounts: Record<number, PRCounts>;  // Map of repo_id -> PR counts
   localRepoStatuses: Record<string, LocalRepoStatus>;  // Map of full_name -> local status
+  trafficStats: Record<number, TrafficStats>;  // Map of repo_id -> traffic stats
 }
 
 // Initial state
@@ -51,6 +52,7 @@ const initialState: RepoStoreState = {
   contributions: {},
   prCounts: {},
   localRepoStatuses: {},
+  trafficStats: {},
 };
 
 // Create the store
@@ -122,10 +124,11 @@ function createRepoStore() {
 
         await setTrayState('default');
 
-        // Fetch CI statuses, contributions, and PR counts in the background (don't block UI)
+        // Fetch CI statuses, contributions, PR counts, and traffic stats in the background (don't block UI)
         fetchCIStatuses(repos);
         fetchContributions(repos);
         fetchPRCounts(repos);
+        fetchTrafficStats(repos);
 
         // Scan for local repos if enabled
         if (settings.enableLocalRepoScanning && settings.localProjectDirs?.length > 0) {
@@ -203,6 +206,16 @@ function createRepoStore() {
         localRepoStatuses: { ...state.localRepoStatuses, [fullName]: status },
       }));
     },
+
+    /**
+     * Update traffic stats for a repository
+     */
+    setTrafficStats(repoId: number, stats: TrafficStats): void {
+      update(state => ({
+        ...state,
+        trafficStats: { ...state.trafficStats, [repoId]: stats },
+      }));
+    },
   };
 }
 
@@ -265,6 +278,23 @@ async function fetchPRCounts(repos: Repository[]): Promise<void> {
         }
       })
     );
+  }
+}
+
+// Helper function to fetch traffic stats for repos (only for repos with push access)
+async function fetchTrafficStats(repos: Repository[]): Promise<void> {
+  // Only fetch for first 5 repos to avoid rate limiting
+  // Traffic stats require push access, so many will fail
+  const topRepos = repos.slice(0, 5);
+
+  for (const repo of topRepos) {
+    try {
+      const [owner, name] = repo.full_name.split('/');
+      const stats = await getTrafficStats(owner, name, repo.id);
+      repoStore.setTrafficStats(repo.id, stats);
+    } catch (err) {
+      console.debug(`Failed to fetch traffic stats for ${repo.full_name}:`, err);
+    }
   }
 }
 

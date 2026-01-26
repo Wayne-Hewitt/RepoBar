@@ -292,3 +292,38 @@ pub struct ActivityEvent {
     pub created_at: Option<String>,
     pub public: bool,
 }
+
+/// Traffic view/clone data point
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrafficDataPoint {
+    pub timestamp: String,
+    pub count: i64,
+    pub uniques: i64,
+}
+
+/// Traffic views response from GitHub API
+#[derive(Debug, Clone, Deserialize)]
+pub struct TrafficViewsResponse {
+    pub count: i64,
+    pub uniques: i64,
+    pub views: Vec<TrafficDataPoint>,
+}
+
+/// Traffic clones response from GitHub API
+#[derive(Debug, Clone, Deserialize)]
+pub struct TrafficClonesResponse {
+    pub count: i64,
+    pub uniques: i64,
+    pub clones: Vec<TrafficDataPoint>,
+}
+
+/// Combined traffic stats for a repository (last 14 days)
+#[derive(Debug, Clone, Serialize)]
+pub struct TrafficStats {
+    pub repo_id: i64,
+    pub views_count: i64,
+    pub views_uniques: i64,
+    pub clones_count: i64,
+    pub clones_uniques: i64,
+    pub has_access: bool,  // false if user doesn't have push access
+}
