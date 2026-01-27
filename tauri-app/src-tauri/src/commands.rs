@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use tauri::AppHandle;
 
 use crate::cli::{resolve_cli_path, run_cli, run_cli_json};
@@ -2394,17 +2395,21 @@ pub async fn approve_pr(
     validate_repo_identifier(&owner, "owner")?;
     validate_repo_identifier(&repo, "repo")?;
 
+    // Create owned strings to avoid temporary borrow issues
+    let pr_num_str = pr_number.to_string();
+    let repo_path = format!("{}/{}", owner, repo);
+    let body_owned = body.unwrap_or_default();
+
     let mut args = vec![
         "pr",
         "review",
-        &pr_number.to_string(),
+        &pr_num_str,
         "--repo",
-        &format!("{}/{}", owner, repo),
+        &repo_path,
         "--approve",
     ];
 
     // Add body if provided
-    let body_owned = body.unwrap_or_default();
     if !body_owned.is_empty() {
         args.push("--body");
         args.push(&body_owned);
