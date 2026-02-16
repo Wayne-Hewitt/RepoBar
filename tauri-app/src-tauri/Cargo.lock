@@ -2996,8 +2996,9 @@ checksum = "7a2d987857b319362043e95f5353c0535c1f58eec5336fdfcf626430af7def58"
 
 [[package]]
 name = "repobar"
-version = "1.17.0"
+version = "1.23.0"
 dependencies = [
+ "base64 0.22.1",
  "keyring",
  "open",
  "reqwest",
