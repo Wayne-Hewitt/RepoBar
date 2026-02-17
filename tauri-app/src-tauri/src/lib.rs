@@ -11,6 +11,40 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WindowEvent, PhysicalPosition, PhysicalSize,
 };
+/// Marker file name for first-run detection
+const FIRST_RUN_MARKER: &str = ".repobar_initialized";
+
+/// Check if this is a first run after installation.
+/// If the marker file doesn't exist, clear any existing credentials
+/// from previous installations and create the marker.
+async fn check_first_run(app_handle: &tauri::AppHandle) {
+    let app_data_dir = app_handle.path().app_data_dir().ok();
+    
+    if let Some(data_dir) = app_data_dir {
+        let marker_path = data_dir.join(FIRST_RUN_MARKER);
+        
+        if !marker_path.exists() {
+            // First run detected - clear any existing credentials from Windows Credential Manager
+            log::info!("First run detected. Clearing any existing credentials...");
+            
+            // Clear PAT and host from credential manager
+            let _ = auth::clear_pat().await;
+            let _ = auth::clear_github_host().await;
+            
+            // Create the data directory if it doesn't exist
+            if let Err(e) = std::fs::create_dir_all(&data_dir) {
+                log::error!("Failed to create app data directory: {}", e);
+            }
+            
+            // Create the marker file
+            if let Err(e) = std::fs::write(&marker_path, "") {
+                log::error!("Failed to create first-run marker: {}", e);
+            } else {
+                log::info!("First-run marker created at: {:?}", marker_path);
+            }
+        }
+    }
+}
 
 use commands::{
     add_issue_comment, add_pr_comment, approve_pr, check_auth, check_for_updates, clear_github_host,
@@ -118,6 +152,9 @@ pub fn run() {
         }))
         .manage(TrayManager::new())
         .setup(|app| {
+            // Check for first run and clear any existing credentials from previous installs
+            tauri::async_runtime::block_on(check_first_run(app.handle()));
+            
             // Create tray menu
             let refresh = MenuItem::with_id(app, "refresh", "Refresh", true, None::<&str>)?;
             let separator1 = PredefinedMenuItem::separator(app)?;
