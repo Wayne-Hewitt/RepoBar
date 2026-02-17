@@ -60,6 +60,94 @@ New-Item -ItemType Directory -Path $releaseDir | Out-Null
 # Copy binary
 Copy-Item $binary $releaseDir\
 
+# Find Swift toolchain and copy runtime DLLs
+Write-Host "Copying Swift runtime DLLs..."
+$swiftBin = (Get-Command swift).Source | Split-Path
+$swiftRoot = Split-Path (Split-Path (Split-Path (Split-Path $swiftBin)))
+
+# Find runtime directory (Swift installer structure)
+$runtimesDir = Join-Path $swiftRoot "Runtimes"
+if (Test-Path $runtimesDir) {
+    $runtimeVersion = Get-ChildItem $runtimesDir -Directory | Select-Object -First 1
+    $runtimeBin = Join-Path $runtimeVersion.FullName "usr\bin"
+} else {
+    # Fallback to toolchain bin
+    $runtimeBin = $swiftBin
+}
+
+# Required Swift runtime DLLs
+$swiftDlls = @(
+    "swiftCore.dll",
+    "swiftCRT.dll",
+    "swiftWinSDK.dll",
+    "swift_Concurrency.dll",
+    "swift_StringProcessing.dll",
+    "swift_RegexParser.dll",
+    "swiftDispatch.dll",
+    "dispatch.dll",
+    "BlocksRuntime.dll",
+    "Foundation.dll",
+    "FoundationEssentials.dll",
+    "FoundationInternationalization.dll",
+    "FoundationNetworking.dll",
+    "_FoundationICU.dll",
+    "swiftSynchronization.dll",
+    "swiftObservation.dll"
+)
+
+foreach ($dll in $swiftDlls) {
+    $src = Join-Path $runtimeBin $dll
+    if (Test-Path $src) {
+        Copy-Item $src $releaseDir\
+        Write-Host "  Copied: $dll"
+    } else {
+        $src = Join-Path $swiftBin $dll
+        if (Test-Path $src) {
+            Copy-Item $src $releaseDir\
+            Write-Host "  Copied from toolchain: $dll"
+        } else {
+            Write-Host "  Warning: $dll not found"
+        }
+    }
+}
+
+# Copy VC++ runtime
+$vcDlls = @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")
+foreach ($dll in $vcDlls) {
+    $src = Join-Path $runtimeBin $dll
+    if (Test-Path $src) {
+        Copy-Item $src $releaseDir\
+        Write-Host "  Copied: $dll"
+    } else {
+        $src = Join-Path $swiftBin $dll
+        if (Test-Path $src) {
+            Copy-Item $src $releaseDir\
+            Write-Host "  Copied from toolchain: $dll"
+        }
+    }
+}
+
+# Create README for the release
+$readmeContent = @"
+RepoBar for Windows
+===================
+
+This folder contains the RepoBar CLI executable and its runtime dependencies.
+
+Files:
+- repobar.exe          The main CLI executable
+- swift*.dll           Swift runtime libraries (required)
+- Foundation*.dll      Swift Foundation framework (required)
+- vcruntime*.dll       Microsoft Visual C++ Runtime (required)
+
+All DLL files in this folder are required for repobar.exe to run.
+Do not delete or move them.
+
+For more information, visit: https://github.com/your-org/repobar
+"@
+
+$readmeContent | Set-Content -Path "$releaseDir\README.txt" -Encoding UTF8
+
 # Get binary info
 $binaryInfo = Get-Item "$releaseDir\repobar.exe"
 Write-Host "Binary size: $([math]::Round($binaryInfo.Length / 1MB, 2)) MB" -ForegroundColor Cyan
