@@ -56,3 +56,33 @@ Cross-platform:
 macOS-only (excluded on Windows):
 - Sparkle (auto-updates)
 - MenuBarExtraAccess (menu bar UI)
+
+### Windows Deployment Notes
+
+When distributing the application on Windows, Swift runtime DLLs must be bundled alongside the executable. The following DLLs are required:
+
+**Swift Runtime DLLs:**
+- `swiftCore.dll` - Core Swift runtime
+- `swift_Concurrency.dll` - Swift concurrency support
+- `swiftWinSDK.dll` - Windows SDK bindings
+- `swiftCRT.dll` - C runtime bindings
+- `swiftDispatch.dll`, `dispatch.dll` - GCD/libdispatch
+- `BlocksRuntime.dll` - Blocks runtime
+- `swift_StringProcessing.dll`, `swift_RegexParser.dll` - String processing
+- `Foundation*.dll` - Foundation framework
+- `swiftSynchronization.dll`, `swiftObservation.dll` - Concurrency features
+
+**VC++ Runtime:**
+- `vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`
+
+The build scripts (`scripts/build-release.ps1` and GitHub Actions workflows) automatically copy these DLLs from the Swift toolchain. For Tauri builds, the DLLs are bundled in `src-tauri/resources/` alongside `repobar.exe`.
+
+## Troubleshooting
+
+### "Swift Concurrency.dll / Swift Win SDK.dll / Swift Core.dll was not found"
+
+This error occurs when the Swift runtime DLLs are not bundled with the application. This can happen if:
+1. You built the application locally without using the provided build scripts
+2. The CI/CD workflow failed to include the DLLs in the release
+
+**Solution:** Ensure you're using the official release build, or build locally using `scripts/build-release.ps1` which automatically copies the required DLLs.

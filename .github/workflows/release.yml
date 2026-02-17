@@ -149,6 +149,23 @@ jobs:
       with:
         workspaces: './tauri-app/src-tauri -> target'
 
+    - name: Verify Resources Before Build
+      run: |
+        Write-Host "Verifying resources in tauri-app/src-tauri/resources/:"
+        Get-ChildItem tauri-app/src-tauri/resources/ -ErrorAction SilentlyContinue | ForEach-Object {
+          Write-Host "  $($_.Name) - $([math]::Round($_.Length / 1KB, 2)) KB"
+        }
+        
+        $requiredDlls = @("swiftCore.dll", "swift_Concurrency.dll", "swiftWinSDK.dll")
+        foreach ($dll in $requiredDlls) {
+          $path = "tauri-app/src-tauri/resources/$dll"
+          if (Test-Path $path) {
+            Write-Host "  ✓ Found required: $dll"
+          } else {
+            Write-Host "  ✗ Missing required: $dll"
+          }
+        }
+
     - name: Build Tauri App
       uses: tauri-apps/tauri-action@v0.5
       env:
@@ -160,6 +177,28 @@ jobs:
         releaseBody: 'See the release notes for details.'
         releaseDraft: false
         prerelease: false
+
+    - name: Verify Installer Contents
+      shell: pwsh
+      run: |
+        # Find the NSIS installer
+        $installer = Get-ChildItem tauri-app/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+        if ($installer) {
+          Write-Host "Found installer: $($installer.FullName)"
+          Write-Host "Installer size: $([math]::Round($installer.Length / 1MB, 2)) MB"
+          
+          # List the embedded resources by examining the installer
+          # NSIS installers are self-extracting, we can't easily list contents
+          # but we can verify the resources were bundled
+        } else {
+          Write-Host "No NSIS installer found"
+        }
+        
+        # Also check the MSI if it exists
+        $msi = Get-ChildItem tauri-app/src-tauri/target/release/bundle/msi/*.msi -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($msi) {
+          Write-Host "Found MSI: $($msi.FullName)"
+        }
 
   build-cli-standalone:
     runs-on: windows-latest

@@ -46,6 +46,34 @@ pub fn resolve_cli_path(app: &tauri::AppHandle) -> Result<PathBuf, RepoBarError>
         });
     }
 
+    // Verify required Swift runtime DLLs are present (Windows only)
+    #[cfg(windows)]
+    {
+        let resources_dir = cli_path.parent().unwrap_or(&resource_path);
+        let required_dlls = [
+            "swiftCore.dll",
+            "swift_Concurrency.dll",
+            "swiftWinSDK.dll",
+        ];
+
+        let mut missing = Vec::new();
+        for dll in &required_dlls {
+            if !resources_dir.join(dll).exists() {
+                missing.push(*dll);
+            }
+        }
+
+        if !missing.is_empty() {
+            log::warn!(
+                "Missing Swift runtime DLLs in {}: {:?}",
+                resources_dir.display(),
+                missing
+            );
+            // Don't fail here - let the execution attempt proceed
+            // The OS will show the proper DLL error dialog if they're truly missing
+        }
+    }
+
     Ok(cli_path)
 }
 
@@ -65,9 +93,25 @@ pub async fn run_cli(app: &tauri::AppHandle, args: &[&str]) -> Result<String, Re
         .map_err(|_| RepoBarError::CliTimeout {
             timeout_secs: CLI_TIMEOUT_SECS,
         })?
-        .map_err(|e| RepoBarError::CliCrashed {
-            exit_code: -1,
-            stderr: e.to_string(),
+        .map_err(|e| {
+            let error_msg = e.to_string();
+            // Check for common DLL loading errors
+            #[cfg(windows)]
+            if error_msg.contains("0x") || error_msg.to_lowercase().contains("dll") {
+                return RepoBarError::CliCrashed {
+                    exit_code: -1,
+                    stderr: format!(
+                        "Failed to start repobar.exe. Missing Swift runtime DLLs? \
+                        Ensure swiftCore.dll, swift_Concurrency.dll, and swiftWinSDK.dll \
+                        are in the same folder as repobar.exe. Original error: {}",
+                        error_msg
+                    ),
+                };
+            }
+            RepoBarError::CliCrashed {
+                exit_code: -1,
+                stderr: error_msg,
+            }
         })?;
 
     if !output.status.success() {
